@@ -6,7 +6,6 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/oiupoyt/freethinker?style=for-the-badge&logo=github&color=58a6ff)](https://github.com/oiupoyt/freethinker/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/oiupoyt/freethinker?style=for-the-badge&color=3fb950)](https://github.com/oiupoyt/freethinker/commits/main)
-[![Repo size](https://img.shields.io/github/repo-size/oiupoyt/freethinker?style=for-the-badge&color=d29922)](https://github.com/oiupoyt/freethinker)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.2%2B-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![MCP](https://img.shields.io/badge/MCP-Stdio%20Server-8957e5?style=for-the-badge)](https://modelcontextprotocol.io/)
