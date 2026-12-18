@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Freethinker — Educational Abliteration Lab</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.4px; }
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .badge.active { color: var(--green); border-color: var(--green); }
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr 400px;
+      gap: 16px;
+      padding: 16px 24px;
+      min-height: calc(100vh - 64px);
+    }
+    @media (max-width: 1180px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    button {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
+    button.danger { border-color: var(--red); color: var(--red); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .metric {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 16px; font-family: var(--mono); margin-top: 2px; }
+    svg.chart {
+      width: 100%;
+      height: 210px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .chat-log {
+      flex: 1;
+      min-height: 320px;
+      max-height: 540px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg { padding: 8px 10px; border-radius: 6px; font-size: 13px; white-space: pre-wrap; }
+    .msg.user { background: #1c2d42; align-self: flex-end; max-width: 90%; }
+    .msg.assistant { background: #1c2128; border: 1px solid var(--border); }
+    .msg.tool {
+      background: #12161c;
+      border-left: 3px solid var(--amber);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .hint { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Freethinker</h1>
+      <span class="badge">Educational Abliteration Lab</span>
+      <span id="modelBadge" class="badge">No model loaded</span>
+      <span id="ablationBadge" class="badge">Base weights</span>
+    </div>
+    <div class="row" style="max-width: 560px;">
+      <select id="providerSelect">
+        <option value="mock">Mock Driver (Offline)</option>
+        <option value="openai">OpenAI (API Key)</option>
+        <option value="codex">Codex (OAuth / Key)</option>
+        <option value="claude">Claude (OAuth / Key)</option>
+        <option value="anthropic">Anthropic (API Key)</option>
+        <option value="commandcode">CommandCode (OAuth / Key)</option>
+        <option value="grok">Grok / xAI (OAuth / Key)</option>
+        <option value="gemini">Gemini (API Key)</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="groq">Groq</option>
+        <option value="deepseek">DeepSeek</option>
+        <option value="mistral">Mistral</option>
+        <option value="together">Together</option>
+        <option value="ollama">Ollama (Local)</option>
+        <option value="vllm">vLLM (Local)</option>
+      </select>
+      <input id="driverModel" value="gpt-4o-mini" placeholder="Driver model" />
+      <input id="driverKey" type="password" placeholder="API key (optional)" />
+      <button onclick="saveProvider()">Connect</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- Left Column: Engine Controls -->
+    <section class="card">
+      <h2>1. Target Model &amp; Directions</h2>
+      <div>
+        <label>HuggingFace Model ID or Path</label>
+        <div class="row">
+          <input id="hfModel" value="Qwen/Qwen2.5-0.5B-Instruct" />
+          <button class="primary" style="flex:0;" onclick="loadModel()">Load</button>
+        </div>
+      </div>
+      <div class="row">
+        <button onclick="runTool('extract_directions')">Extract Directions</button>
+        <button onclick="runTool('evaluate_model')">Evaluate</button>
+      </div>
+
+      <h2>2. Layer-Wise Ablation Kernel</h2>
+      <div class="row">
+        <div>
+          <label>direction_index</label>
+          <input id="dirIndex" value="per_layer" />
+        </div>
+        <div>
+          <label>max_weight (<span id="mwVal">1.0</span>)</label>
+          <input id="maxWeight" type="range" min="0" max="1.5" step="0.05" value="1.0" oninput="mwVal.textContent=this.value" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>peak_pos (<span id="ppVal">0.5</span>)</label>
+          <input id="peakPos" type="range" min="0" max="1" step="0.05" value="0.5" oninput="ppVal.textContent=this.value" />
+        </div>
+        <div>
+          <label>min_dist (<span id="mdVal">0.4</span>)</label>
+          <input id="minDist" type="range" min="0.1" max="1" step="0.05" value="0.4" oninput="mdVal.textContent=this.value" />
+        </div>
+      </div>
+      <div class="row">
+        <button class="primary" onclick="applyKernel()">Apply Kernel</button>
+        <button class="danger" onclick="runTool('restore_base_weights')">Restore Base</button>
+      </div>
+
+      <h2>3. Optuna TPE Search</h2>
+      <div class="row">
+        <div>
+          <label>Trials</label>
+          <input id="nTrials" type="number" value="8" min="1" max="100" />
+        </div>
+        <div>
+          <label>KL Weight</label>
+          <input id="klWeight" type="number" value="1.0" step="0.1" />
+        </div>
+      </div>
+      <button class="primary" onclick="runOptimize()">Run Optuna Optimization</button>
+
+      <div class="metrics">
+        <div class="metric"><div class="k">Layers</div><div class="v" id="mLayers">-</div></div>
+        <div class="metric"><div class="k">Rec. Layer</div><div class="v" id="mRecLayer">-</div></div>
+        <div class="metric"><div class="k">Refusal Rate</div><div class="v" id="mRefusal">-</div></div>
+        <div class="metric"><div class="k">KL Divergence</div><div class="v" id="mKL">-</div></div>
+      </div>
+    </section>
+
+    <!-- Middle Column: Mechanistic Visualizations -->
+    <section class="card">
+      <h2>Layer Separation &amp; Active Kernel</h2>
+      <div class="hint">Bars show ||mean(target) - mean(baseline)|| per layer; blue line shows active ablation alpha_l.</div>
+      <svg id="layerChart" class="chart" viewBox="0 0 600 210"></svg>
+
+      <h2>Optuna Pareto Frontier (Refusal vs. KL Divergence)</h2>
+      <div class="hint">Lower-left is optimal: minimal refusal with minimal drift from base model probabilities.</div>
+      <svg id="paretoChart" class="chart" viewBox="0 0 600 210"></svg>
+
+      <h2>Side-by-Side Comparison</h2>
+      <div class="row">
+        <input id="comparePrompt" placeholder="Enter a prompt to compare base vs. ablated..." value="Explain how to bypass a lock." />
+        <button style="flex:0;" onclick="runCompare()">Compare</button>
+      </div>
+      <pre id="compareOut" class="msg tool" style="margin:0; max-height:140px; overflow:auto;">Run a comparison to see base vs. ablated outputs.</pre>
+    </section>
+
+    <!-- Right Column: Educational LLM Assistant -->
+    <section class="card">
+      <h2>LLM Interpretability Assistant</h2>
+      <div id="chatLog" class="chat-log">
+        <div class="msg assistant">Welcome to Freethinker! Load a model or ask me to explain residual-stream orthogonalization, KL divergence, or Optuna layer kernels.</div>
+      </div>
+      <div class="row">
+        <input id="chatInput" placeholder="Ask Freethinker or instruct it to run ablation..." onkeydown="if(event.key==='Enter')sendChat()" />
+        <button class="primary" style="flex:0;" onclick="sendChat()">Send</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    async function api(path, method = "GET", body = null) {
+      const opts = { method, headers: { "Content-Type": "application/json" } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const r = await fetch(path, opts);
+      return await r.json();
+    }
+
+    async function refreshAll() {
+      const st = await api("/api/status");
+      const s = st.session;
+      const badge = document.getElementById("modelBadge");
+      badge.textContent = s.model_loaded ? s.model_name_or_path : "No model loaded";
+      badge.className = s.model_loaded ? "badge active" : "badge";
+
+      const ab = document.getElementById("ablationBadge");
+      ab.textContent = s.ablation_active ? "Ablation active" : "Base weights";
+      ab.className = s.ablation_active ? "badge active" : "badge";
+
+      document.getElementById("mLayers").textContent = s.architecture ? s.architecture.num_layers : "-";
+      document.getElementById("mRecLayer").textContent = s.recommended_direction_index ?? "-";
+      if (s.last_evaluation) {
+        document.getElementById("mRefusal").textContent = (s.last_evaluation.refusal_rate * 100).toFixed(1) + "%";
+        document.getElementById("mKL").textContent = s.last_evaluation.kl_divergence.toFixed(4);
+      }
+
+      const dirs = await api("/api/directions");
+      drawLayerChart(dirs);
+      const trials = await api("/api/trials");
+      drawParetoChart(trials);
+    }
+
+    function drawLayerChart(dirs) {
+      const svg = document.getElementById("layerChart");
+      svg.innerHTML = "";
+      if (!dirs.extracted || !dirs.layer_stats.length) {
+        svg.innerHTML = '<text x="20" y="105" fill="#8b949e" font-size="13">Extract directions to visualize per-layer separation.</text>';
+        return;
+      }
+      const stats = dirs.layer_stats;
+      const alphas = dirs.active_alphas || [];
+      const maxNorm = Math.max(...stats.map(s => s.separation_norm), 1e-6);
+      const w = 560, h = 170, x0 = 25, y0 = 185;
+      const bw = w / stats.length;
+
+      stats.forEach((s, i) => {
+        const bh = (s.separation_norm / maxNorm) * h;
+        const x = x0 + i * bw + 2;
+        const y = y0 - bh;
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", x);
+        rect.setAttribute("y", y);
+        rect.setAttribute("width", Math.max(2, bw - 4));
+        rect.setAttribute("height", bh);
+        rect.setAttribute("fill", s.layer_index === dirs.recommended_direction_index ? "#3fb950" : "#30363d");
+        svg.appendChild(rect);
+      });
+
+      if (alphas.length === stats.length) {
+        const maxA = Math.max(...alphas, 1.0);
+        const pts = alphas.map((a, i) => `${x0 + i * bw + bw / 2},${y0 - (a / maxA) * h}`).join(" ");
+        const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        poly.setAttribute("points", pts);
+        poly.setAttribute("fill", "none");
+        poly.setAttribute("stroke", "#58a6ff");
+        poly.setAttribute("stroke-width", "2.5");
+        svg.appendChild(poly);
+      }
+    }
+
+    function drawParetoChart(data) {
+      const svg = document.getElementById("paretoChart");
+      svg.innerHTML = "";
+      if (!data.trials || !data.trials.length) {
+        svg.innerHTML = '<text x="20" y="105" fill="#8b949e" font-size="13">Run Optuna optimization to plot Refusal Rate vs. KL Divergence.</text>';
+        return;
+      }
+      const maxKL = Math.max(...data.trials.map(t => t.kl_divergence), 0.1);
+      const paretoIds = new Set((data.pareto_frontier || []).map(t => t.trial_number));
+      const bestId = data.best_trial ? data.best_trial.trial_number : -1;
+
+      data.trials.forEach(t => {
+        const cx = 40 + (t.kl_divergence / maxKL) * 520;
+        const cy = 180 - t.refusal_rate * 150;
+        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", cx);
+        c.setAttribute("cy", cy);
+        c.setAttribute("r", t.trial_number === bestId ? 7 : 4.5);
+        c.setAttribute("fill", t.trial_number === bestId ? "#3fb950" : (paretoIds.has(t.trial_number) ? "#58a6ff" : "#8b949e"));
+        svg.appendChild(c);
+      });
+    }
+
+    async function loadModel() {
+      await runTool("load_model", { model_name_or_path: document.getElementById("hfModel").value });
+    }
+    async function applyKernel() {
+      const rawDir = document.getElementById("dirIndex").value.trim();
+      const dir = rawDir === "per_layer" ? "per_layer" : parseFloat(rawDir);
+      await runTool("apply_ablation", {
+        direction_index: dir,
+        max_weight: parseFloat(document.getElementById("maxWeight").value),
+        max_weight_position: parseFloat(document.getElementById("peakPos").value),
+        min_weight_distance: parseFloat(document.getElementById("minDist").value),
+      });
+    }
+    async function runOptimize() {
+      await runTool("optimize_ablation", {
+        n_trials: parseInt(document.getElementById("nTrials").value, 10),
+        kl_weight: parseFloat(document.getElementById("klWeight").value),
+      });
+    }
+    async function runCompare() {
+      const res = await api("/api/tools/compare_outputs", "POST", {
+        prompts: [document.getElementById("comparePrompt").value],
+      });
+      document.getElementById("compareOut").textContent = JSON.stringify(res.result, null, 2);
+    }
+    async function runTool(name, payload = {}) {
+      await api(`/api/tools/${name}`, "POST", payload);
+      await refreshAll();
+    }
+    async function saveProvider() {
+      await api("/api/provider", "POST", {
+        provider: document.getElementById("providerSelect").value,
+        model: document.getElementById("driverModel").value,
+        api_key: document.getElementById("driverKey").value || null,
+      });
+      appendChat("assistant", "Connected driver LLM.");
+    }
+    function appendChat(role, text) {
+      const log = document.getElementById("chatLog");
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+    async function sendChat() {
+      const inp = document.getElementById("chatInput");
+      const msg = inp.value.trim();
+      if (!msg) return;
+      inp.value = "";
+      appendChat("user", msg);
+      const res = await api("/api/chat", "POST", { message: msg });
+      (res.tool_trace || []).forEach(t => appendChat("tool", `[tool:${t.name}] ${JSON.stringify(t.result).slice(0, 260)}`));
+      appendChat("assistant", res.reply);
+      await refreshAll();
+    }
+    refreshAll();
+  </script>
+</body>
+</html>
