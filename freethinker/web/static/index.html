@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Freethinker</title>
+  <link rel="icon" href="data:," />
   <style>
     :root {
       --bg: #0f1115;
@@ -121,6 +122,19 @@
     .keyhead .tag { font-size: 12px; color: var(--muted); }
     .connected { display: flex; align-items: center; gap: 10px; font-size: 13px; }
     .connected .mono { color: var(--soft); font-size: 12.5px; }
+    .combo { position: relative; margin-top: 12px; }
+    .combo-count { font-size: 12px; color: var(--muted); }
+    .combo ul {
+      position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20;
+      list-style: none; margin: 0; padding: 4px; max-height: 280px; overflow-y: auto;
+      background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--radius);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    .combo li { padding: 7px 9px; border-radius: 3px; font: 12.5px var(--mono); cursor: pointer; color: var(--soft); display: flex; justify-content: space-between; gap: 8px; }
+    .combo li[aria-selected="true"] { background: #272c37; color: var(--text); }
+    .combo li .cur { font-family: var(--sans); font-size: 12px; color: var(--accent); }
+    .combo li.custom { font-family: var(--sans); color: var(--muted); }
+    .combo li.none { cursor: default; color: var(--muted); font-family: var(--sans); }
     .models { display: grid; gap: 6px; margin-top: 10px; }
     .model-opt {
       display: flex; justify-content: space-between; gap: 12px; align-items: center;
@@ -281,6 +295,13 @@
               <i class="dot on"></i><span id="aiConnectedText"></span>
               <button class="btn ghost" id="aiDisconnect">Disconnect</button>
             </div>
+            <div class="combo" id="aiModelPick" hidden>
+              <label for="aiModelSearch" class="range-lbl"><span>Model</span><span class="combo-count" id="aiModelCount"></span></label>
+              <input id="aiModelSearch" class="mono" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                     aria-controls="aiModelList" autocomplete="off" spellcheck="false" placeholder="search models" />
+              <ul id="aiModelList" role="listbox" hidden></ul>
+              <p class="err" id="aiModelErr" hidden></p>
+            </div>
             <div id="aiForm">
               <div class="row">
                 <div style="width:190px"><label for="aiProvider">Provider</label><select id="aiProvider"></select></div>
@@ -288,11 +309,8 @@
                 <button class="btn" id="aiConnect">Connect</button>
               </div>
               <details class="more">
-                <summary>Model and endpoint</summary>
-                <div class="grid2">
-                  <div><label for="aiModel">Model</label><input id="aiModel" class="mono" /></div>
-                  <div><label for="aiUrl">Custom base URL</label><input id="aiUrl" class="mono" placeholder="leave empty for default" /></div>
-                </div>
+                <summary>Custom endpoint</summary>
+                <label for="aiUrl">Base URL</label><input id="aiUrl" class="mono" placeholder="leave empty for the provider's default" />
               </details>
               <p class="help" id="aiHelp"></p>
               <p class="err" id="aiErr" hidden></p>
@@ -579,8 +597,15 @@
     if (llm.connected) {
       const label = (c.providers.find((p) => p.id === llm.provider) || { label: llm.provider }).label;
       $("aiConnectedText").innerHTML = "";
-      $("aiConnectedText").append(label + " ", Object.assign(document.createElement("span"), { className: "mono", textContent: llm.model || "" }));
+      $("aiConnectedText").append(label);
+      show($("aiModelPick"), true);
+      $("aiModelSearch").value = llm.model || "";
+      picker.current = llm.model || "";
+      if (picker.loadedFor !== llm.provider) loadModels(llm.provider);
+      else renderCount();
     } else {
+      show($("aiModelPick"), false);
+      picker.loadedFor = null;
       onProviderChange();
     }
     show($("hfConnected"), c.hf.configured);
@@ -605,7 +630,6 @@
   }
   function onProviderChange() {
     const p = ui.config.providers.find((x) => x.id === $("aiProvider").value);
-    $("aiModel").value = p.default_model;
     $("aiKey").disabled = !p.needs_key;
     $("aiKey").placeholder = p.needs_key ? (p.configured ? "saved key found, leave empty to reuse" : "paste key") : "not needed";
     const help = $("aiHelp"); help.textContent = "";
@@ -620,13 +644,16 @@
   $("aiConnect").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
     show($("aiErr"), false);
     try {
-      await api("/api/config/llm", "POST", {
+      const r = await api("/api/config/llm", "POST", {
         provider: $("aiProvider").value, api_key: $("aiKey").value.trim() || null,
-        model: $("aiModel").value.trim() || null, base_url: $("aiUrl").value.trim() || null,
+        base_url: $("aiUrl").value.trim() || null,
       });
       $("aiKey").value = "";
+      picker.models = r.models || [];
+      picker.loadedFor = $("aiProvider").value;
       await loadConfig();
-      toast("AI assistant connected.", "ok");
+      toast("Connected. Pick a model below.", "ok");
+      $("aiModelSearch").focus();
     } catch (err) { $("aiErr").textContent = err.message; show($("aiErr"), true); }
   }));
   $("aiKey").addEventListener("keydown", (e) => { if (e.key === "Enter") $("aiConnect").click(); });
@@ -646,6 +673,103 @@
   $("hfRemove").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
     await api("/api/config/hf", "DELETE"); await loadConfig();
   }));
+
+  /* ---------- AI model picker (combobox) ---------- */
+  const picker = { models: [], loadedFor: null, current: "", active: -1, shown: [] };
+  async function loadModels(provider) {
+    picker.loadedFor = provider;
+    $("aiModelCount").textContent = "loading models...";
+    show($("aiModelErr"), false);
+    try {
+      picker.models = (await api("/api/config/llm/models")).models;
+    } catch (e) {
+      picker.models = [];
+      $("aiModelErr").textContent = e.message + " You can still type a model name.";
+      show($("aiModelErr"), true);
+    }
+    renderCount();
+  }
+  function renderCount() {
+    $("aiModelCount").textContent = picker.models.length ? picker.models.length + " available" : "";
+  }
+  function filterModels(q) {
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return picker.models.filter((m) => { const l = m.toLowerCase(); return terms.every((t) => l.includes(t)); });
+  }
+  function openList(query) {
+    const ul = $("aiModelList");
+    const q = query.trim();
+    // An empty box or the current model name shows the whole list.
+    const matches = (!q || q === picker.current) ? picker.models.slice() : filterModels(q);
+    picker.shown = matches.slice(0, 200);
+    if (q && !/\s/.test(q) && q !== picker.current && !picker.models.includes(q)) picker.shown.push({ custom: q });
+    ul.textContent = "";
+    if (!picker.shown.length) {
+      ul.appendChild(Object.assign(document.createElement("li"), { className: "none", textContent: "No models match." }));
+    }
+    picker.shown.forEach((m, i) => {
+      const li = document.createElement("li");
+      li.id = "aiModelOpt" + i; li.setAttribute("role", "option");
+      if (typeof m === "string") {
+        li.append(Object.assign(document.createElement("span"), { textContent: m }));
+        if (m === picker.current) li.append(Object.assign(document.createElement("span"), { className: "cur", textContent: "current" }));
+      } else {
+        li.className = "custom"; li.textContent = "Use \u201c" + m.custom + "\u201d";
+      }
+      li.addEventListener("mousedown", (e) => { e.preventDefault(); choose(i); });
+      ul.appendChild(li);
+    });
+    if (matches.length > 200) ul.appendChild(Object.assign(document.createElement("li"), { className: "none", textContent: (matches.length - 200) + " more, keep typing to narrow" }));
+    const cur = picker.shown.indexOf(picker.current);
+    setActive(cur >= 0 ? cur : (picker.shown.length ? 0 : -1));
+    show(ul, true);
+    $("aiModelSearch").setAttribute("aria-expanded", "true");
+  }
+  function closeList() {
+    show($("aiModelList"), false);
+    $("aiModelSearch").setAttribute("aria-expanded", "false");
+    $("aiModelSearch").removeAttribute("aria-activedescendant");
+    picker.active = -1;
+  }
+  function setActive(i) {
+    picker.active = i;
+    $("aiModelList").querySelectorAll("[role=option]").forEach((li, j) => li.setAttribute("aria-selected", j === i ? "true" : "false"));
+    const el = $("aiModelOpt" + i);
+    if (el) { el.scrollIntoView({ block: "nearest" }); $("aiModelSearch").setAttribute("aria-activedescendant", el.id); }
+  }
+  async function choose(i) {
+    const m = picker.shown[i];
+    if (m === undefined) return;
+    const model = typeof m === "string" ? m : m.custom;
+    closeList();
+    $("aiModelSearch").value = model;
+    if (model === picker.current) return;
+    show($("aiModelErr"), false);
+    try {
+      await api("/api/config/llm/model", "PUT", { model });
+      picker.current = model;
+      toast("Model set to " + model + ".", "ok");
+      updateChips();
+    } catch (e) {
+      $("aiModelSearch").value = picker.current;
+      $("aiModelErr").textContent = e.message; show($("aiModelErr"), true);
+    }
+  }
+  // Select the whole name on focus so typing replaces it. A click's mouseup would clear that selection.
+  let pickerJustFocused = false;
+  $("aiModelSearch").addEventListener("focus", (e) => { e.target.select(); pickerJustFocused = true; openList(""); });
+  $("aiModelSearch").addEventListener("mouseup", (e) => { if (pickerJustFocused) e.preventDefault(); pickerJustFocused = false; });
+  $("aiModelSearch").addEventListener("click", (e) => { if ($("aiModelList").hidden) { e.target.select(); openList(""); } });
+  $("aiModelSearch").addEventListener("input", (e) => openList(e.target.value));
+  $("aiModelSearch").addEventListener("blur", () => { closeList(); $("aiModelSearch").value = picker.current; });
+  $("aiModelSearch").addEventListener("keydown", (e) => {
+    const open = !$("aiModelList").hidden;
+    const n = picker.shown.length;
+    if (e.key === "ArrowDown") { e.preventDefault(); if (!open) openList(e.target.value); else if (n) setActive((picker.active + 1) % n); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); if (open && n) setActive((picker.active - 1 + n) % n); }
+    else if (e.key === "Enter") { e.preventDefault(); if (open && picker.active >= 0) choose(picker.active); }
+    else if (e.key === "Escape") { if (open) { e.preventDefault(); closeList(); e.target.value = picker.current; } }
+  });
 
   /* ---------- model + preset ---------- */
   let outDirTimer = null;

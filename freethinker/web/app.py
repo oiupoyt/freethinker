@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from freethinker.engine.session import AbliterationSession
 from freethinker.harness.agent import FreethinkerAgent
 from freethinker.harness.auth import HF_PROVIDER_KEY, PROVIDER_PRESETS, CredentialStore
-from freethinker.harness.providers import create_provider, describe_provider_error, verify_provider_key
+from freethinker.harness.providers import create_provider, describe_provider_error, list_provider_models
 from freethinker.harness.tools import ToolDispatcher
 from freethinker.web.jobs import PRESETS, JobRunner, default_output_dir
 
@@ -54,6 +54,10 @@ class LLMConfigRequest(BaseModel):
     model: str | None = None
     api_key: str | None = None
     base_url: str | None = None
+
+
+class ModelChoiceRequest(BaseModel):
+    model: str
 
 
 class HFTokenRequest(BaseModel):
@@ -97,6 +101,7 @@ def create_app(
         preset = PROVIDER_PRESETS.get(provider)
         chosen = model or (preset.default_model if preset else None)
         state["provider_info"] = {"provider": provider, "model": chosen, "base_url": url}
+        state["driver_key"] = key  # never returned by any endpoint
         state["agent"] = FreethinkerAgent(
             provider=create_provider(provider, chosen, api_key=key, base_url=url),
             session=lab_session,
@@ -166,7 +171,7 @@ def create_app(
         if key is None and dict((p[0], p[2]) for p in DASHBOARD_PROVIDERS).get(provider, True):
             raise HTTPException(400, "Paste an API key first.")
         try:
-            verify_provider_key(provider, key, url)
+            models = list_provider_models(provider, key, url)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         if req.api_key:
@@ -174,6 +179,33 @@ def create_app(
         model = (req.model or "").strip() or None
         _set_driver(provider, model, key, url)
         creds.update_settings(provider=provider, model=state["provider_info"]["model"], base_url=url)
+        return {"ok": True, "provider": state["provider_info"], "models": models}
+
+    @app.get("/api/config/llm/models")
+    def get_llm_models() -> dict[str, Any]:
+        info = state["provider_info"]
+        if info["provider"] == "mock":
+            raise HTTPException(400, "Connect an AI provider first.")
+        try:
+            models = list_provider_models(info["provider"], state["driver_key"], info["base_url"])
+        except ValueError as exc:
+            raise HTTPException(502, str(exc)) from exc
+        return {"models": models, "current": info["model"]}
+
+    @app.put("/api/config/llm/model")
+    def set_llm_model(req: ModelChoiceRequest) -> dict[str, Any]:
+        info = state["provider_info"]
+        model = req.model.strip()
+        if info["provider"] == "mock":
+            raise HTTPException(400, "Connect an AI provider first.")
+        if not model:
+            raise HTTPException(400, "Choose a model.")
+        if busy.locked():
+            raise _busy_error()
+        history = state["agent"].messages
+        _set_driver(info["provider"], model, state["driver_key"], info["base_url"])
+        state["agent"].messages = history
+        creds.update_settings(model=model)
         return {"ok": True, "provider": state["provider_info"]}
 
     @app.delete("/api/config/llm")

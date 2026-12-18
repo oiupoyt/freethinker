@@ -124,3 +124,44 @@ def test_mcp_server_registers_tools(tiny_session):
     assert "optimize_ablation" in tool_names
     assert len(tool_names) == 10
     assert status_res is not None
+
+
+def test_model_picker_endpoints(tiny_session, tmp_path, monkeypatch):
+    import freethinker.web.app as web_app
+
+    seen = {}
+
+    def fake_list(provider, key, url=None):
+        seen["key"] = key
+        return ["gpt-4o-mini", "gpt-4.1", "o4-mini"]
+
+    monkeypatch.setattr(web_app, "list_provider_models", fake_list)
+    app = create_app(session=tiny_session, provider_name="mock", store=_store(tmp_path))
+    client = TestClient(app)
+
+    assert client.get("/api/config/llm/models").status_code == 400
+    res = client.post("/api/config/llm", json={"provider": "openai", "api_key": "sk-test"}).json()
+    assert res["models"] == ["gpt-4o-mini", "gpt-4.1", "o4-mini"]
+
+    app.state.lab["agent"].messages.append({"role": "user", "content": "keep me"})
+    listed = client.get("/api/config/llm/models").json()
+    assert listed["current"] == "gpt-4o-mini" and seen["key"] == "sk-test"
+    assert "sk-test" not in str(listed)
+
+    assert client.put("/api/config/llm/model", json={"model": " "}).status_code == 400
+    put = client.put("/api/config/llm/model", json={"model": "gpt-4.1"}).json()
+    assert put["provider"]["model"] == "gpt-4.1"
+    assert app.state.lab["agent"].messages[-1]["content"] == "keep me"
+    assert _store(tmp_path).get_settings()["model"] == "gpt-4.1"
+
+
+def test_list_provider_models_parses_and_strips_prefix(monkeypatch):
+    from freethinker.harness import providers
+
+    def handler(request):
+        assert request.headers["authorization"] == "Bearer k"
+        return httpx.Response(200, json={"data": [{"id": "models/gemini-2.5-flash"}, {"id": "b"}, {"id": "b"}]})
+
+    real_client = httpx.Client
+    monkeypatch.setattr(providers.httpx, "Client", lambda **kw: real_client(transport=httpx.MockTransport(handler)))
+    assert providers.list_provider_models("gemini", "k") == ["b", "gemini-2.5-flash"]

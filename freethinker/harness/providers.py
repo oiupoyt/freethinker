@@ -247,8 +247,8 @@ def describe_provider_error(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
-def verify_provider_key(provider: str, api_key: str | None, base_url: str | None = None) -> None:
-    """Make one cheap authenticated request (list models). Raises with a readable message on failure."""
+def list_provider_models(provider: str, api_key: str | None, base_url: str | None = None) -> list[str]:
+    """List model IDs the key can use. Doubles as the key check. Raises ValueError with a readable message."""
     from freethinker.harness.auth import PROVIDER_PRESETS
 
     preset = PROVIDER_PRESETS.get(provider)
@@ -257,7 +257,7 @@ def verify_provider_key(provider: str, api_key: str | None, base_url: str | None
     url = (base_url or preset.base_url).rstrip("/")
     if preset.kind == "anthropic":
         headers = {"x-api-key": api_key or "", "anthropic-version": "2023-06-01"}
-        target = f"{url}/v1/models"
+        target = f"{url}/v1/models?limit=1000"
     else:
         headers = {"Authorization": f"Bearer {api_key or 'none'}"}
         target = f"{url}/models"
@@ -265,5 +265,24 @@ def verify_provider_key(provider: str, api_key: str | None, base_url: str | None
         with httpx.Client(timeout=15.0) as client:
             resp = client.get(target, headers=headers)
             resp.raise_for_status()
+            data = resp.json()
     except httpx.HTTPError as exc:
         raise ValueError(describe_provider_error(exc)) from exc
+    except ValueError as exc:
+        raise ValueError(f"The provider returned an unreadable model list: {exc}") from exc
+
+    items = data.get("data") if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        items = data.get("models", []) if isinstance(data, dict) else []
+    ids: list[str] = []
+    for item in items:
+        mid = item.get("id") or item.get("name") if isinstance(item, dict) else item
+        if isinstance(mid, str) and mid:
+            # Gemini's OpenAI-compatible list prefixes ids with "models/".
+            ids.append(mid.removeprefix("models/"))
+    return sorted(set(ids))
+
+
+def verify_provider_key(provider: str, api_key: str | None, base_url: str | None = None) -> None:
+    """Make one cheap authenticated request (list models). Raises with a readable message on failure."""
+    list_provider_models(provider, api_key, base_url)
