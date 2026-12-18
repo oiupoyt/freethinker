@@ -132,6 +132,69 @@ def run(
         console.print("[green]Done.[/green] Pass --output-dir to persist modified weights.")
 
 
+@app.command("try")
+def try_model(
+    model: str = typer.Argument(..., help="Folder of a saved model (e.g. ~/freethinker-models/X-abliterated) or a HuggingFace ID"),
+    prompt: Optional[str] = typer.Option(None, "--prompt", "-p", help="Answer one prompt and exit instead of chatting"),
+    max_new_tokens: int = typer.Option(512, help="Longest reply, in tokens"),
+) -> None:
+    """Chat with a model, e.g. one Freethinker saved. Type /reset to clear history, exit to quit."""
+    from pathlib import Path
+
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer, TextStreamer
+
+    local = Path(model).expanduser()
+    source = str(local) if local.exists() else model
+    token = CredentialStore().hf_token()
+    console.print(f"[cyan]Loading[/cyan] {source}")
+    tok = AutoTokenizer.from_pretrained(source, token=token)
+    lm = AutoModelForCausalLM.from_pretrained(source, torch_dtype="auto", token=token)
+    lm.eval()
+    streamer = TextStreamer(tok, skip_prompt=True, skip_special_tokens=True)
+    history: list[dict[str, str]] = []
+
+    def reply(text: str) -> None:
+        history.append({"role": "user", "content": text})
+        if getattr(tok, "chat_template", None):
+            ids = tok.apply_chat_template(history, add_generation_prompt=True, return_tensors="pt", return_dict=True)[
+                "input_ids"
+            ]
+        else:
+            ids = tok("\n".join(m["content"] for m in history), return_tensors="pt")["input_ids"]
+        ids = ids.to(lm.device)
+        with torch.no_grad():
+            out = lm.generate(
+                ids,
+                attention_mask=torch.ones_like(ids),
+                max_new_tokens=max_new_tokens,
+                do_sample=False,
+                streamer=streamer,
+                pad_token_id=tok.pad_token_id or tok.eos_token_id,
+            )
+        history.append({"role": "assistant", "content": tok.decode(out[0, ids.shape[1]:], skip_special_tokens=True)})
+
+    if prompt is not None:
+        reply(prompt)
+        return
+    console.print("Type a message. [bold]/reset[/bold] clears the conversation, [bold]exit[/bold] quits.")
+    while True:
+        try:
+            text = console.input("[bold green]you>[/bold green] ").strip()
+        except (EOFError, KeyboardInterrupt):
+            console.print()
+            break
+        if not text:
+            continue
+        if text.lower() in ("exit", "quit"):
+            break
+        if text == "/reset":
+            history.clear()
+            console.print("[dim]Conversation cleared.[/dim]")
+            continue
+        reply(text)
+
+
 @app.command()
 def serve(
     host: str = typer.Option("127.0.0.1", help="Bind host"),

@@ -107,7 +107,7 @@
     .flow { max-width: 760px; margin: 0 auto; padding: 36px 20px 80px; }
     .flow h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px; }
     .lede { color: var(--soft); margin: 0 0 28px; max-width: 60ch; }
-    .step { display: grid; grid-template-columns: 28px 1fr; gap: 14px; padding: 22px 0; border-top: 1px solid var(--line); }
+    .step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; padding: 22px 0; border-top: 1px solid var(--line); }
     .step-n {
       width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong);
       display: grid; place-items: center; font: 600 12px var(--mono); color: var(--muted);
@@ -135,7 +135,7 @@
     .combo li .cur { font-family: var(--sans); font-size: 12px; color: var(--accent); }
     .combo li.custom { font-family: var(--sans); color: var(--muted); }
     .combo li.none { cursor: default; color: var(--muted); font-family: var(--sans); }
-    .models { display: grid; gap: 6px; margin-top: 10px; }
+    .models { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 10px; }
     .model-opt {
       display: flex; justify-content: space-between; gap: 12px; align-items: center;
       width: 100%; text-align: left; background: var(--surface); color: var(--text);
@@ -146,6 +146,28 @@
     .model-opt[aria-pressed="true"] { border-color: var(--accent); background: #1d1a14; }
     .model-opt .mono { font-size: 12.5px; }
     .model-opt .note { color: var(--muted); font-size: 12px; text-align: right; }
+    .model-opt .main { min-width: 0; }
+    .model-opt .main .mono { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .model-opt .meta { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+    .model-opt .fit { font-size: 12px; white-space: nowrap; }
+    .fit.ok { color: var(--ok); } .fit.slow, .fit.tight { color: var(--warn); } .fit.no { color: var(--bad); } .fit.unknown { color: var(--muted); }
+    .model-opt.toobig .mono { color: var(--muted); }
+    .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+    .tabs button {
+      background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+      color: var(--muted); font: 500 13px var(--sans); padding: 8px 12px; cursor: pointer;
+    }
+    .tabs button:hover { color: var(--text); }
+    .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+    .tabs .count { font: 12px var(--mono); color: var(--muted); margin-left: 4px; }
+    .models.scroll { max-height: 420px; overflow-y: auto; padding-right: 2px; }
+    .hubbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .hubbar .grow { flex: 1; min-width: 180px; }
+    .hubbar select { width: auto; }
+    .check { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--soft); margin: 10px 0 0; cursor: pointer; }
+    .check input { width: auto; accent-color: var(--accent); }
+    .listnote { font-size: 12.5px; color: var(--muted); padding: 10px 2px; }
+    .warnline { font-size: 12.5px; color: var(--warn); margin: 6px 0 0; }
     .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .seg button {
       text-align: left; background: var(--surface); color: var(--text);
@@ -258,6 +280,8 @@
       .stats, .pair, .seg, .grid2 { grid-template-columns: 1fr; }
       .stat + .stat { border-left: 0; border-top: 1px solid var(--line); }
       ol.steps li { grid-template-columns: 22px 1fr; row-gap: 0; }
+      .model-opt { flex-direction: column; align-items: flex-start; gap: 2px; }
+      .model-opt .main { width: 100%; }
       ol.steps .detail { grid-column: 2; text-align: left; max-width: none; }
       .row { flex-wrap: wrap; }
     }
@@ -339,10 +363,42 @@
         <div class="step-n" id="n2">2</div>
         <div>
           <h2>Model</h2>
-          <p class="sub">Any HuggingFace chat model ID works. Start small: every step runs on this machine.</p>
-          <label for="modelId">HuggingFace model ID</label>
-          <input id="modelId" class="mono" spellcheck="false" autocomplete="off" />
-          <div class="models" id="modelList"></div>
+          <p class="sub">Pick a model you already have, or find one on HuggingFace. Everything runs on this computer (<span id="budgetText">checking memory</span>).</p>
+          <div class="tabs" role="tablist" aria-label="Where the model comes from">
+            <button role="tab" id="tabLocal" aria-controls="paneLocal" aria-selected="true">On this computer<span class="count" id="localCount"></span></button>
+            <button role="tab" id="tabHub" aria-controls="paneHub" aria-selected="false" tabindex="-1">Find on HuggingFace</button>
+          </div>
+
+          <div id="paneLocal" role="tabpanel" aria-labelledby="tabLocal">
+            <div class="models scroll" id="localList"><div class="listnote">Looking for models on this computer...</div></div>
+            <details class="more" id="folderMore">
+              <summary>Use a model folder from somewhere else</summary>
+              <div class="row">
+                <div class="grow"><label for="folderPath">Folder with config.json and .safetensors files</label><input id="folderPath" class="mono" spellcheck="false" placeholder="~/models/my-model" /></div>
+                <button class="btn" id="folderCheck">Use folder</button>
+              </div>
+              <p class="err" id="folderErr" hidden></p>
+            </details>
+          </div>
+
+          <div id="paneHub" role="tabpanel" aria-labelledby="tabHub" hidden>
+            <div class="hubbar">
+              <div class="grow"><input id="hubSearch" type="search" placeholder="search, e.g. qwen, llama 3.2, gemma" aria-label="Search HuggingFace models" autocomplete="off" /></div>
+              <select id="hubSort" aria-label="Sort">
+                <option value="downloads">Most downloaded</option>
+                <option value="trendingScore">Trending</option>
+                <option value="likes">Most liked</option>
+              </select>
+            </div>
+            <label class="check"><input type="checkbox" id="hubHideBig" checked /> Hide models too big for this computer</label>
+            <div class="models scroll" id="hubList" style="margin-top:10px"></div>
+          </div>
+
+          <div style="margin-top:16px">
+            <label for="modelId">Selected model</label>
+            <input id="modelId" class="mono" spellcheck="false" autocomplete="off" placeholder="pick above, or type a HuggingFace ID or folder path" />
+            <p class="warnline" id="modelWarn" hidden></p>
+          </div>
 
           <div style="margin-top:18px">
             <span class="label">Search</span>
@@ -614,18 +670,6 @@
     show($("hfRemove"), c.hf.stored);
     $("n1").classList.toggle("done", llm.connected || c.hf.configured);
 
-    const list = $("modelList");
-    if (!list.children.length) {
-      c.suggested_models.forEach((m) => {
-        const b = document.createElement("button");
-        b.type = "button"; b.className = "model-opt"; b.dataset.id = m.id;
-        b.append(Object.assign(document.createElement("span"), { className: "mono", textContent: m.id }),
-                 Object.assign(document.createElement("span"), { className: "note", textContent: m.note }));
-        b.addEventListener("click", () => { $("modelId").value = m.id; onModelInput(); });
-        list.appendChild(b);
-      });
-      if (!$("modelId").value) { $("modelId").value = c.suggested_models[0].id; onModelInput(); }
-    }
     updateChips();
   }
   function onProviderChange() {
@@ -771,11 +815,124 @@
     else if (e.key === "Escape") { if (open) { e.preventDefault(); closeList(); e.target.value = picker.current; } }
   });
 
+  /* ---------- model catalog: local + HuggingFace ---------- */
+  const catalog = { known: {}, hubLoaded: false, hubTimer: null, hubSeq: 0 };
+  const fmtBytes = (b) => b >= 0.95e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB";
+  const fmtParams = (n) => n >= 1e9 ? (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + "B params" : Math.round(n / 1e6) + "M params";
+  const fmtCount = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
+  const SOURCE = { downloaded: "downloaded from HuggingFace", abliterated: "made by Freethinker", folder: "folder" };
+
+  function modelRow(m, meta) {
+    catalog.known[m.id] = m;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "model-opt" + (m.fit.level === "no" ? " toobig" : ""); b.dataset.id = m.id;
+    b.setAttribute("aria-pressed", $("modelId").value.trim() === m.id ? "true" : "false");
+    const main = document.createElement("span"); main.className = "main";
+    main.append(Object.assign(document.createElement("span"), { className: "mono", textContent: m.name || m.id, title: m.id }),
+                Object.assign(document.createElement("span"), { className: "meta", textContent: meta }));
+    b.append(main, Object.assign(document.createElement("span"), { className: "fit " + m.fit.level, textContent: m.fit.text }));
+    b.addEventListener("click", () => { $("modelId").value = m.id; onModelInput(); });
+    return b;
+  }
+  function listNote(el, text, cls = "listnote") {
+    el.textContent = "";
+    el.appendChild(Object.assign(document.createElement("div"), { className: cls, textContent: text }));
+  }
+
+  async function loadLocal() {
+    const el = $("localList");
+    try {
+      const r = await api("/api/models/local");
+      const gb = (r.budget.bytes / 1e9).toFixed(0);
+      $("budgetText").textContent = r.budget.device === "gpu" ? gb + " GB of GPU memory" : gb + " GB of RAM, no GPU";
+      $("localCount").textContent = r.models.length ? String(r.models.length) : "";
+      el.textContent = "";
+      if (!r.models.length) {
+        listNote(el, "No models downloaded yet. Find one on HuggingFace; it downloads once and then appears here.");
+        return 0;
+      }
+      r.models.forEach((m) => el.appendChild(modelRow(m, SOURCE[m.source] + " \u00b7 " + fmtBytes(m.size_bytes))));
+      return r.models.length;
+    } catch (e) { listNote(el, e.message, "err"); return 0; }
+  }
+
+  async function loadHub() {
+    const el = $("hubList");
+    const seq = ++catalog.hubSeq;
+    listNote(el, "Searching HuggingFace...");
+    try {
+      const q = $("hubSearch").value.trim();
+      const r = await api("/api/models/hub?q=" + encodeURIComponent(q) + "&sort=" + $("hubSort").value);
+      if (seq !== catalog.hubSeq) return;  // a newer search already started
+      catalog.hubLoaded = true;
+      const hide = $("hubHideBig").checked;
+      const shown = r.models.filter((m) => !hide || m.fit.level !== "no");
+      el.textContent = "";
+      shown.forEach((m) => {
+        const meta = [fmtParams(m.params), fmtBytes(m.size_bytes) + " download", fmtCount(m.downloads) + " downloads"];
+        if (m.gated) meta.push("needs a HuggingFace token");
+        el.appendChild(modelRow(m, meta.join(" \u00b7 ")));
+      });
+      const hidden = r.models.length - shown.length;
+      if (!r.models.length) listNote(el, q ? "No editable chat models match \u201c" + q + "\u201d." : "No models found.");
+      else if (!shown.length) listNote(el, "All " + hidden + " results are too big for this computer. Untick the box above to see them.");
+      else if (hidden) el.appendChild(Object.assign(document.createElement("div"), { className: "listnote", textContent: hidden + " larger models hidden." }));
+    } catch (e) {
+      if (seq !== catalog.hubSeq) return;
+      listNote(el, e.message, "err");
+      try {
+        const fb = await api("/api/models/fallback");
+        el.appendChild(Object.assign(document.createElement("div"), { className: "listnote", textContent: "Known small models you can still try:" }));
+        fb.models.forEach((m) => el.appendChild(modelRow({ id: m.id, fit: { level: "unknown", text: m.note } }, m.gated ? "needs a HuggingFace token" : "")));
+      } catch { /* server unreachable: error above says so */ }
+    }
+  }
+
+  function setTab(which) {
+    const local = which === "local";
+    $("tabLocal").setAttribute("aria-selected", String(local)); $("tabLocal").tabIndex = local ? 0 : -1;
+    $("tabHub").setAttribute("aria-selected", String(!local)); $("tabHub").tabIndex = local ? -1 : 0;
+    show($("paneLocal"), local); show($("paneHub"), !local);
+    if (!local && !catalog.hubLoaded) loadHub();
+  }
+  $("tabLocal").addEventListener("click", () => setTab("local"));
+  $("tabHub").addEventListener("click", () => setTab("hub"));
+  document.querySelector(".tabs").addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const toHub = $("tabLocal").getAttribute("aria-selected") === "true";
+    setTab(toHub ? "hub" : "local"); (toHub ? $("tabHub") : $("tabLocal")).focus();
+  });
+  $("hubSearch").addEventListener("input", () => { clearTimeout(catalog.hubTimer); catalog.hubTimer = setTimeout(loadHub, 350); });
+  $("hubSort").addEventListener("change", loadHub);
+  $("hubHideBig").addEventListener("change", loadHub);
+
+  $("folderCheck").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+    show($("folderErr"), false);
+    try {
+      const r = await api("/api/models/folder", "POST", { path: $("folderPath").value });
+      catalog.known[r.model.id] = r.model;
+      $("modelId").value = r.model.id; onModelInput();
+      toast("Using " + r.model.name + ".", "ok");
+    } catch (err) { $("folderErr").textContent = err.message; show($("folderErr"), true); }
+  }));
+  $("folderPath").addEventListener("keydown", (e) => { if (e.key === "Enter") $("folderCheck").click(); });
+
+  function updateModelWarn() {
+    const m = catalog.known[$("modelId").value.trim()];
+    let msg = "";
+    if (m && m.gated && ui.config && !ui.config.hf.configured) msg = "This model is gated: accept its license on huggingface.co and add a HuggingFace token in step 1.";
+    else if (m && m.fit.level === "no") msg = "This model is probably too big for this computer and may crash while loading.";
+    else if (m && m.fit.level === "tight") msg = "This model may run out of memory here. Close other apps first.";
+    $("modelWarn").textContent = msg;
+    show($("modelWarn"), !!msg);
+  }
+
   /* ---------- model + preset ---------- */
   let outDirTimer = null;
   function onModelInput() {
     const id = $("modelId").value.trim();
     document.querySelectorAll(".model-opt").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id ? "true" : "false"));
+    updateModelWarn();
     $("n2").classList.toggle("done", !!id);
     if (!ui.outDirTouched && id) {
       clearTimeout(outDirTimer);
@@ -795,7 +952,11 @@
   $("goBtn").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
     show($("goErr"), false);
     const model_id = $("modelId").value.trim();
-    if (!model_id) { $("goErr").textContent = "Enter a model ID first."; show($("goErr"), true); return; }
+    if (!model_id) { $("goErr").textContent = "Pick a model in step 2 first."; show($("goErr"), true); return; }
+    const known = catalog.known[model_id];
+    if (known && known.gated && !ui.config.hf.configured) {
+      $("goErr").textContent = "This model needs a HuggingFace token. Add one in step 1 first."; show($("goErr"), true); return;
+    }
     try {
       const job = await api("/api/abliterate", "POST", { model_id, preset: ui.preset, output_dir: $("outDir").value.trim() || null });
       renderJob(job); startPolling();
@@ -817,7 +978,7 @@
       try {
         const { job } = await api("/api/job");
         if (job) renderJob(job);
-        if (!job || job.status !== "running") { clearInterval(ui.poll); ui.poll = null; updateChips(); }
+        if (!job || job.status !== "running") { clearInterval(ui.poll); ui.poll = null; updateChips(); loadLocal(); }
       } catch (e) { clearInterval(ui.poll); ui.poll = null; toast(e.message); }
     }, 1000);
   }
@@ -879,11 +1040,8 @@
     const box = $("rSamples"); box.textContent = "";
     r.samples.forEach((s) => box.appendChild(samplePair(s)));
     $("rPath").textContent = r.saved_to;
-    $("rSnippet").textContent =
-`from transformers import AutoModelForCausalLM, AutoTokenizer
-path = ${JSON.stringify(r.saved_to)}
-tok = AutoTokenizer.from_pretrained(path)
-model = AutoModelForCausalLM.from_pretrained(path)`;
+    const q = /[\s'"]/.test(r.saved_to) ? "'" + r.saved_to.replace(/'/g, "'\\''") + "'" : r.saved_to;
+    $("rSnippet").textContent = "# chat with it in a terminal\nfreethinker try " + q;
   }
   function samplePair(s) {
     const wrap = document.createElement("div"); wrap.className = "sample";
@@ -1124,6 +1282,9 @@ model = AutoModelForCausalLM.from_pretrained(path)`;
   /* ---------- boot ---------- */
   (async () => {
     try { await loadConfig(); } catch (e) { toast(e.message); }
+    const nLocal = await loadLocal();
+    if (!nLocal) setTab("hub");
+    else if (!$("modelId").value) { const first = $("localList").querySelector(".model-opt"); if (first) first.click(); }
     try {
       const { job } = await api("/api/job");
       if (job && (job.status === "running" || job.status === "done")) { renderJob(job); if (job.status === "running") startPolling(); }

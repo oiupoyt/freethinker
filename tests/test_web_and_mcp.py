@@ -165,3 +165,67 @@ def test_list_provider_models_parses_and_strips_prefix(monkeypatch):
     real_client = httpx.Client
     monkeypatch.setattr(providers.httpx, "Client", lambda **kw: real_client(transport=httpx.MockTransport(handler)))
     assert providers.list_provider_models("gemini", "k") == ["b", "gemini-2.5-flash"]
+
+
+def test_catalog_hub_filters_uneditable_and_rates_fit(monkeypatch):
+    from freethinker.web import catalog
+
+    catalog._hub_cache.clear()
+    monkeypatch.setattr(catalog, "memory_budget", lambda: {"device": "cpu", "bytes": 8_000_000_000})
+    items = [
+        {"id": "a/small", "downloads": 10, "gated": False, "tags": ["conversational"],
+         "safetensors": {"total": 500_000_000, "totalFileSize": 1_000_000_000}},
+        {"id": "t/tiny", "downloads": 9, "tags": [], "safetensors": {"total": 2_000_000}},
+        {"id": "r/m-FP8", "downloads": 9, "tags": [], "safetensors": {"total": 1_000_000_000}},
+        {"id": "a/huge", "downloads": 9, "gated": "auto", "tags": [],
+         "safetensors": {"total": 8_000_000_000, "totalFileSize": 16_000_000_000}},
+        {"id": "a/gguf", "downloads": 8, "tags": ["gguf"], "safetensors": {"total": 1}},
+        {"id": "a/nosafetensors", "downloads": 7, "tags": []},
+    ]
+
+    def handler(request):
+        assert request.url.params["search"] == "qwen"
+        return httpx.Response(200, json=items)
+
+    real_client = httpx.Client
+    monkeypatch.setattr(catalog.httpx, "Client", lambda **kw: real_client(transport=httpx.MockTransport(handler)))
+    res = catalog.search_hub("qwen")
+    assert [m["id"] for m in res] == ["a/small", "a/huge"]
+    assert res[0]["fit"]["level"] == "ok"
+    assert res[1]["fit"]["level"] == "no" and res[1]["gated"] is True
+
+
+def test_catalog_local_folder_checks(tmp_path, monkeypatch):
+    from freethinker.web import catalog
+
+    with __import__("pytest").raises(ValueError, match="no config.json"):
+        catalog.inspect_folder(str(tmp_path))
+    (tmp_path / "config.json").write_text('{"architectures": ["BertModel"]}')
+    with __import__("pytest").raises(ValueError, match="causal LM"):
+        catalog.inspect_folder(str(tmp_path))
+    (tmp_path / "config.json").write_text('{"architectures": ["LlamaForCausalLM"]}')
+    (tmp_path / "m.gguf").write_bytes(b"x")
+    with __import__("pytest").raises(ValueError, match="GGUF"):
+        catalog.inspect_folder(str(tmp_path))
+    (tmp_path / "model.safetensors").write_bytes(b"x" * 100)
+    assert catalog.inspect_folder(str(tmp_path))["source"] == "folder"
+
+    out_root = tmp_path / "outputs"
+    (out_root / "x-abliterated").mkdir(parents=True)
+    (out_root / "x-abliterated" / "config.json").write_text('{"architectures": ["LlamaForCausalLM"]}')
+    (out_root / "x-abliterated" / "model.safetensors").write_bytes(b"x")
+    monkeypatch.setattr(catalog, "LOCAL_OUTPUT_ROOT", out_root)
+    assert any(m["source"] == "abliterated" and m["name"] == "x-abliterated" for m in catalog.scan_local())
+
+
+def test_model_catalog_endpoints(tmp_path, monkeypatch):
+    import freethinker.web.app as web_app
+
+    monkeypatch.setattr(web_app, "search_hub", lambda q, sort, token: (_ for _ in ()).throw(httpx.ConnectError("down")))
+    client = TestClient(create_app(provider_name="mock", store=_store(tmp_path)))
+    res = client.get("/api/models/hub", params={"q": "x"})
+    assert res.status_code == 502 and "internet" in res.json()["detail"]
+    assert client.get("/api/models/hub", params={"sort": "bogus"}).status_code == 422
+    assert client.get("/api/models/fallback").json()["models"]
+    assert client.post("/api/models/folder", json={"path": str(tmp_path / "nope")}).status_code == 400
+    assert "budget" in client.get("/api/models/local").json()

@@ -17,6 +17,7 @@ from freethinker.harness.agent import FreethinkerAgent
 from freethinker.harness.auth import HF_PROVIDER_KEY, PROVIDER_PRESETS, CredentialStore
 from freethinker.harness.providers import create_provider, describe_provider_error, list_provider_models
 from freethinker.harness.tools import ToolDispatcher
+from freethinker.web.catalog import inspect_folder, memory_budget, scan_local, search_hub
 from freethinker.web.jobs import PRESETS, JobRunner, default_output_dir
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -36,6 +37,7 @@ DASHBOARD_PROVIDERS: list[tuple[str, str, bool, str]] = [
     ("ollama", "Ollama (local, no key)", False, "https://ollama.com"),
 ]
 
+# Offline fallback when the Hub search can't be reached.
 SUGGESTED_MODELS: list[dict[str, Any]] = [
     {"id": "Qwen/Qwen2.5-0.5B-Instruct", "note": "0.5B, runs on CPU in a few minutes", "gated": False},
     {"id": "HuggingFaceTB/SmolLM2-360M-Instruct", "note": "360M, fastest", "gated": False},
@@ -58,6 +60,10 @@ class LLMConfigRequest(BaseModel):
 
 class ModelChoiceRequest(BaseModel):
     model: str
+
+
+class FolderRequest(BaseModel):
+    path: str
 
 
 class HFTokenRequest(BaseModel):
@@ -152,7 +158,6 @@ def create_app(
                 }
                 for pid, label, needs_key, key_url in DASHBOARD_PROVIDERS
             ],
-            "suggested_models": SUGGESTED_MODELS,
             "presets": PRESETS,
         }
 
@@ -238,6 +243,31 @@ def create_app(
         creds.delete(HF_PROVIDER_KEY)
         lab_session.hf_token = creds.hf_token()
         return {"ok": True}
+
+    @app.get("/api/models/local")
+    def get_local_models() -> dict[str, Any]:
+        return {"models": scan_local(), "budget": memory_budget()}
+
+    @app.post("/api/models/folder")
+    def check_folder(req: FolderRequest) -> dict[str, Any]:
+        try:
+            return {"model": inspect_folder(req.path.strip())}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/models/hub")
+    def get_hub_models(q: str = "", sort: Literal["downloads", "likes", "trendingScore"] = "downloads") -> dict[str, Any]:
+        try:
+            models = search_hub(q, sort=sort, token=lab_session.hf_token)
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                502, f"Couldn't search HuggingFace ({type(exc).__name__}). Check your internet connection."
+            ) from exc
+        return {"models": models, "budget": memory_budget()}
+
+    @app.get("/api/models/fallback")
+    def get_fallback_models() -> dict[str, Any]:
+        return {"models": SUGGESTED_MODELS}
 
     @app.post("/api/abliterate", status_code=202)
     def abliterate(req: AbliterateRequest) -> dict[str, Any]:

@@ -50,6 +50,13 @@ Open `http://127.0.0.1:8000`. The **Abliterate** tab is the one-click path:
 2. Pick a model and a Quick or Thorough search.
 3. Press **Abliterate**. It loads the model, measures the original refusal rate, extracts the direction, runs the search, verifies the result, and saves the model to `~/freethinker-models/<name>-abliterated`.
 
+Step 2 lists models already on this computer (HuggingFace downloads, earlier Freethinker output, or any model folder you point it at) and can search the HuggingFace Hub. Each model is marked with whether it fits in this machine's memory.
+
+Chat with a saved model from the terminal:
+```bash
+freethinker try ~/freethinker-models/Qwen2.5-0.5B-Instruct-abliterated
+```
+
 The **Lab** tab has the manual controls: per-layer separation chart, kernel sliders, Optuna Pareto plot, base vs. ablated comparisons, and the tool-calling assistant.
 
 ### 2. Interactive Terminal Agent
