@@ -43,7 +43,16 @@ class FreethinkerAgent:
 
     def step(self, user_message: str) -> AgentTurnResult:
         """Run one user turn, executing tool calls until the LLM returns a final reply."""
+        checkpoint = len(self.messages)
         self.messages.append({"role": "user", "content": user_message})
+        try:
+            return self._run_turn()
+        except Exception:
+            # Drop the half-finished turn so the next message starts from a valid history.
+            del self.messages[checkpoint:]
+            raise
+
+    def _run_turn(self) -> AgentTurnResult:
         trace: list[ToolTraceItem] = []
 
         for _ in range(self.max_tool_steps):

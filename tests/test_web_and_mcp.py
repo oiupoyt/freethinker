@@ -3,15 +3,22 @@
 from __future__ import annotations
 
 import asyncio
+import time
 
+import httpx
 from fastapi.testclient import TestClient
 
+from freethinker.harness.auth import CredentialStore
 from freethinker.mcp.server import create_mcp_server
 from freethinker.web.app import create_app
 
 
-def test_web_dashboard_endpoints(tiny_session):
-    app = create_app(session=tiny_session, provider_name="mock")
+def _store(tmp_path):
+    return CredentialStore(path=tmp_path / "credentials.json")
+
+
+def test_web_dashboard_endpoints(tiny_session, tmp_path):
+    app = create_app(session=tiny_session, provider_name="mock", store=_store(tmp_path))
     client = TestClient(app)
 
     home = client.get("/")
@@ -36,6 +43,70 @@ def test_web_dashboard_endpoints(tiny_session):
 
     chat = client.post("/api/chat", json={"message": "Explain KL divergence"}).json()
     assert "reply" in chat
+
+
+def test_tool_errors_are_http_errors(tmp_path):
+    client = TestClient(create_app(provider_name="mock", store=_store(tmp_path)))
+    res = client.post("/api/tools/extract_directions", json={})
+    assert res.status_code == 400
+    assert "No model is loaded" in res.json()["detail"]
+    assert client.post("/api/tools/nope", json={}).status_code == 404
+
+
+def test_chat_provider_failure_returns_readable_error(tiny_session, tmp_path):
+    app = create_app(session=tiny_session, provider_name="mock", store=_store(tmp_path))
+
+    class Boom:
+        def chat(self, messages, tools):
+            req = httpx.Request("POST", "https://api.example.com/v1/chat/completions")
+            resp = httpx.Response(401, json={"error": {"message": "bad key"}}, request=req)
+            raise httpx.HTTPStatusError("401", request=req, response=resp)
+
+    client = TestClient(app)
+    state = app.state.lab
+    state["agent"].provider = Boom()
+    before = len(state["agent"].messages)
+    res = client.post("/api/chat", json={"message": "hi"})
+    assert res.status_code == 502
+    assert "rejected" in res.json()["detail"]
+    assert len(state["agent"].messages) == before
+
+
+def test_one_click_abliterate_job(tiny_session, tmp_path, monkeypatch):
+    arch = tiny_session.arch_report
+    monkeypatch.setattr(tiny_session, "load_model", lambda model_id, token=None: arch)
+    monkeypatch.setitem(__import__("freethinker.web.jobs", fromlist=["PRESETS"]).PRESETS, "quick",
+                        {"n_trials": 2, "max_new_tokens": 4})
+    client = TestClient(create_app(session=tiny_session, provider_name="mock", store=_store(tmp_path)))
+
+    out = tmp_path / "out"
+    res = client.post("/api/abliterate", json={"model_id": "tiny", "preset": "quick", "output_dir": str(out)})
+    assert res.status_code == 202
+    assert client.post("/api/abliterate", json={"model_id": "tiny"}).status_code == 409
+
+    deadline = time.time() + 120
+    job = None
+    while time.time() < deadline:
+        job = client.get("/api/job").json()["job"]
+        if job["status"] != "running":
+            break
+        time.sleep(0.2)
+    assert job["status"] == "done", job
+    result = job["result"]
+    assert result["num_trials"] == 2
+    assert result["summary_source"] == "template"
+    assert (out / "config.json").exists()
+    assert client.get("/api/status").json()["busy"] is False
+
+
+def test_config_reports_providers_without_secrets(tmp_path):
+    store = _store(tmp_path)
+    store.set_api_key("openai", "sk-secret")
+    client = TestClient(create_app(provider_name="mock", store=store))
+    cfg = client.get("/api/config").json()
+    assert "sk-secret" not in str(cfg)
+    assert next(p for p in cfg["providers"] if p["id"] == "openai")["configured"] is True
+    assert client.post("/api/config/llm", json={"provider": "bogus"}).status_code == 400
 
 
 def test_mcp_server_registers_tools(tiny_session):

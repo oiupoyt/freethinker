@@ -50,12 +50,10 @@ class OpenAICompatibleProvider:
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "messages": messages,
-            "tools": tools,
-            "tool_choice": "auto",
-        }
+        payload: dict[str, Any] = {"model": self.model, "messages": messages}
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
         with httpx.Client(timeout=self.timeout) as client:
             resp = client.post(f"{self.base_url}/chat/completions", headers=headers, json=payload)
             resp.raise_for_status()
@@ -77,7 +75,7 @@ class AnthropicProvider:
 
     def __init__(
         self,
-        model: str = "claude-sonnet-4-20250514",
+        model: str = "claude-opus-5-5",
         api_key: str | None = None,
         base_url: str = "https://api.anthropic.com",
         timeout: float = 120.0,
@@ -95,18 +93,17 @@ class AnthropicProvider:
             if role == "system":
                 continue
             if role == "tool":
-                anth_msgs.append(
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "tool_result",
-                                "tool_use_id": m.get("tool_call_id", "call_0"),
-                                "content": m["content"],
-                            }
-                        ],
-                    }
-                )
+                block = {
+                    "type": "tool_result",
+                    "tool_use_id": m.get("tool_call_id", "call_0"),
+                    "content": m["content"],
+                }
+                # All results for one assistant turn belong in a single user message.
+                prev = anth_msgs[-1] if anth_msgs else None
+                if prev and prev["role"] == "user" and isinstance(prev["content"], list):
+                    prev["content"].append(block)
+                else:
+                    anth_msgs.append({"role": "user", "content": [block]})
             elif role == "assistant" and m.get("tool_calls"):
                 blocks: list[dict[str, Any]] = []
                 if m.get("content"):
@@ -129,10 +126,11 @@ class AnthropicProvider:
         ]
         payload: dict[str, Any] = {
             "model": self.model,
-            "max_tokens": 2048,
+            "max_tokens": 16000,
             "messages": anth_msgs,
-            "tools": anth_tools,
         }
+        if anth_tools:
+            payload["tools"] = anth_tools
         if system_parts:
             payload["system"] = "\n\n".join(system_parts)
 
@@ -221,3 +219,51 @@ def create_provider(
         api_key=resolved_key or ("ollama" if p in ("ollama", "vllm") else ""),
         base_url=resolved_url,
     )
+
+
+def describe_provider_error(exc: Exception) -> str:
+    """Turn an HTTP/network failure from a driver LLM into a sentence a non-expert can act on."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        try:
+            body = exc.response.json()
+            detail = body.get("error", body)
+            if isinstance(detail, dict):
+                detail = detail.get("message") or json.dumps(detail)
+        except ValueError:
+            detail = exc.response.text
+        detail = str(detail)[:300]
+        if code in (401, 403):
+            return f"The API key was rejected ({code}). Check that it is correct and has access. {detail}"
+        if code == 404:
+            return f"Model or endpoint not found ({code}). Check the model name. {detail}"
+        if code == 429:
+            return f"Rate limited or out of credit ({code}). {detail}"
+        return f"The AI provider returned an error ({code}). {detail}"
+    if isinstance(exc, httpx.ConnectError):
+        return f"Could not reach the AI provider: {exc}. Is the URL right, and is the server running?"
+    if isinstance(exc, httpx.TimeoutException):
+        return "The AI provider took too long to answer. Try again."
+    return f"{type(exc).__name__}: {exc}"
+
+
+def verify_provider_key(provider: str, api_key: str | None, base_url: str | None = None) -> None:
+    """Make one cheap authenticated request (list models). Raises with a readable message on failure."""
+    from freethinker.harness.auth import PROVIDER_PRESETS
+
+    preset = PROVIDER_PRESETS.get(provider)
+    if preset is None or preset.kind == "mock":
+        raise ValueError(f"Unknown provider: {provider}")
+    url = (base_url or preset.base_url).rstrip("/")
+    if preset.kind == "anthropic":
+        headers = {"x-api-key": api_key or "", "anthropic-version": "2023-06-01"}
+        target = f"{url}/v1/models"
+    else:
+        headers = {"Authorization": f"Bearer {api_key or 'none'}"}
+        target = f"{url}/models"
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            resp = client.get(target, headers=headers)
+            resp.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise ValueError(describe_provider_error(exc)) from exc

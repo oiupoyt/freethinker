@@ -44,7 +44,13 @@ pip install -e ".[dev]"
 ```bash
 freethinker serve --port 8000
 ```
-Open `http://127.0.0.1:8000` for per-layer separation charts, Optuna Pareto plots, kernel sliders, side-by-side base vs. ablated comparisons, and the assistant chat.
+Open `http://127.0.0.1:8000`. The **Abliterate** tab is the one-click path:
+
+1. Optionally add an AI provider key (used to explain the result in plain language and for the Lab chat) and a HuggingFace token (only for gated models like Llama or Gemma). Keys are checked before they are saved.
+2. Pick a model and a Quick or Thorough search.
+3. Press **Abliterate**. It loads the model, measures the original refusal rate, extracts the direction, runs the search, verifies the result, and saves the model to `~/freethinker-models/<name>-abliterated`.
+
+The **Lab** tab has the manual controls: per-layer separation chart, kernel sliders, Optuna Pareto plot, base vs. ablated comparisons, and the tool-calling assistant.
 
 ### 2. Interactive Terminal Agent
 ```bash

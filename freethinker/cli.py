@@ -18,7 +18,7 @@ from freethinker.harness.auth import (
     run_device_code_flow,
     run_pkce_flow,
 )
-from freethinker.harness.providers import create_provider
+from freethinker.harness.providers import create_provider, describe_provider_error
 
 app = typer.Typer(
     name="freethinker",
@@ -33,7 +33,7 @@ console = Console()
 @app.command()
 def chat(
     provider: str = typer.Option("mock", help="LLM driver: openai, ollama, anthropic, gemini, mock"),
-    model: str = typer.Option("gpt-4o-mini", help="Driver LLM model name"),
+    model: Optional[str] = typer.Option(None, help="Driver LLM model name (defaults to the provider's preset)"),
     api_key: Optional[str] = typer.Option(None, help="API key for the driver LLM"),
     base_url: Optional[str] = typer.Option(None, help="Custom OpenAI-compatible base URL"),
     target_model: Optional[str] = typer.Option(None, help="Optional HF model ID to pre-load"),
@@ -50,7 +50,7 @@ def chat(
 
     console.print(
         Panel.fit(
-            f"[bold]Freethinker Interactive Lab[/bold]\nDriver: [cyan]{provider}/{model}[/cyan]\n"
+            f"[bold]Freethinker Interactive Lab[/bold]\nDriver: [cyan]{provider}/{model or 'default'}[/cyan]\n"
             "Type [bold]exit[/bold] or [bold]quit[/bold] to leave.",
             border_style="blue",
         )
@@ -67,7 +67,11 @@ def chat(
         if user_input.lower() in ("exit", "quit"):
             break
 
-        turn = agent.step(user_input)
+        try:
+            turn = agent.step(user_input)
+        except Exception as exc:
+            console.print(f"[red]{describe_provider_error(exc)}[/red]")
+            continue
         for item in turn.tool_trace:
             preview = json.dumps(item.result)
             if len(preview) > 240:
@@ -132,8 +136,8 @@ def run(
 def serve(
     host: str = typer.Option("127.0.0.1", help="Bind host"),
     port: int = typer.Option(8000, help="Bind port"),
-    provider: str = typer.Option("mock", help="Default driver LLM provider"),
-    model: str = typer.Option("gpt-4o-mini", help="Default driver LLM model"),
+    provider: Optional[str] = typer.Option(None, help="Driver LLM provider (defaults to the one saved in the dashboard)"),
+    model: Optional[str] = typer.Option(None, help="Driver LLM model (defaults to the provider's preset)"),
     target_model: Optional[str] = typer.Option(None, help="Optional HF model ID to pre-load"),
 ) -> None:
     """Launch the Freethinker FastAPI Web Dashboard."""

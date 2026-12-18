@@ -3,423 +3,1010 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Freethinker — Educational Abliteration Lab</title>
+  <title>Freethinker</title>
   <style>
     :root {
-      --bg: #0d1117;
-      --surface: #161b22;
-      --border: #30363d;
-      --text: #e6edf3;
-      --muted: #8b949e;
-      --accent: #58a6ff;
-      --green: #3fb950;
-      --amber: #d29922;
-      --red: #f85149;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --bg: #0f1115;
+      --surface: #15181e;
+      --raised: #1b1f27;
+      --inset: #0c0e12;
+      --line: #252a33;
+      --line-strong: #353b47;
+      --text: #e3e5ea;
+      --soft: #b4b9c4;
+      --muted: #7f8696;
+      --accent: #e3b15f;
+      --accent-ink: #1a1408;
+      --ok: #7fcf9a;
+      --warn: #e3b15f;
+      --bad: #ef7d7d;
+      --radius: 4px;
+      --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
     }
     * { box-sizing: border-box; }
+    html, body { margin: 0; }
     body {
-      margin: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.45;
+      font: 14px/1.5 var(--sans);
+      -webkit-font-smoothing: antialiased;
     }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .mono, code, pre { font-family: var(--mono); }
+    .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    [hidden] { display: none !important; }
+
+    /* header */
     header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 14px 24px;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface);
-      flex-wrap: wrap;
-      gap: 12px;
+      position: sticky; top: 0; z-index: 10;
+      display: flex; align-items: center; gap: 24px;
+      height: 52px; padding: 0 20px;
+      background: rgba(15, 17, 21, 0.92);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.4px; }
-    .badge {
-      font-size: 12px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-family: var(--mono);
+    .brand { font: 600 15px var(--mono); letter-spacing: -0.01em; }
+    .brand span { color: var(--accent); }
+    nav { display: flex; gap: 2px; }
+    nav button {
+      background: none; border: 0; color: var(--muted);
+      font: 500 13px var(--sans); padding: 6px 12px; border-radius: var(--radius); cursor: pointer;
     }
-    .badge.active { color: var(--green); border-color: var(--green); }
-    .grid {
-      display: grid;
-      grid-template-columns: 360px 1fr 400px;
-      gap: 16px;
-      padding: 16px 24px;
-      min-height: calc(100vh - 64px);
-    }
-    @media (max-width: 1180px) {
-      .grid { grid-template-columns: 1fr; }
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .card h2 {
-      margin: 0;
-      font-size: 14px;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--muted);
-    }
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    nav button:hover { color: var(--text); }
+    nav button[aria-current="page"] { color: var(--text); background: var(--raised); }
+    .chips { margin-left: auto; display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+    .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); flex: none; }
+    .dot.on { background: var(--ok); }
+    .dot.busy { background: var(--warn); }
+
+    /* shared controls */
+    label, .label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
     input, select, textarea {
       width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px 10px;
+      background: var(--inset); color: var(--text);
+      border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 8px 10px; font: 13px var(--sans);
+      transition: border-color 0.12s;
+    }
+    input.mono { font-family: var(--mono); font-size: 12.5px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    input::placeholder { color: #565d6b; }
+    input[type="range"] { padding: 0; border: 0; background: none; accent-color: var(--accent); }
+    button { font-family: var(--sans); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--raised); color: var(--text);
+      border: 1px solid var(--line-strong); border-radius: var(--radius);
+      padding: 8px 14px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .btn:hover:not(:disabled) { background: #232834; border-color: #4a5160; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .btn.primary:hover:not(:disabled) { background: #edc07a; border-color: #edc07a; }
+    .btn.ghost { background: none; border-color: transparent; color: var(--muted); padding: 6px 8px; }
+    .btn.ghost:hover:not(:disabled) { color: var(--text); background: var(--raised); }
+    .btn.danger { color: var(--bad); }
+    .btn.big { padding: 13px 22px; font-size: 15px; width: 100%; }
+    .btn .spin {
+      width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .row { display: flex; gap: 8px; align-items: flex-end; }
+    .row > .grow { flex: 1; min-width: 0; }
+    .help { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+    .err { font-size: 12.5px; color: var(--bad); margin: 6px 0 0; }
+    .okline { font-size: 12.5px; color: var(--ok); }
+
+    /* simple flow */
+    .flow { max-width: 760px; margin: 0 auto; padding: 36px 20px 80px; }
+    .flow h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px; }
+    .lede { color: var(--soft); margin: 0 0 28px; max-width: 60ch; }
+    .step { display: grid; grid-template-columns: 28px 1fr; gap: 14px; padding: 22px 0; border-top: 1px solid var(--line); }
+    .step-n {
+      width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong);
+      display: grid; place-items: center; font: 600 12px var(--mono); color: var(--muted);
+    }
+    .step-n.done { border-color: var(--ok); color: var(--ok); }
+    .step h2 { font-size: 15px; font-weight: 600; margin: 1px 0 4px; }
+    .step .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+    .keybox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+    .keybox + .keybox { margin-top: 10px; }
+    .keyhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; gap: 12px; }
+    .keyhead strong { font-size: 13px; font-weight: 600; }
+    .keyhead .tag { font-size: 12px; color: var(--muted); }
+    .connected { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .connected .mono { color: var(--soft); font-size: 12.5px; }
+    .models { display: grid; gap: 6px; margin-top: 10px; }
+    .model-opt {
+      display: flex; justify-content: space-between; gap: 12px; align-items: center;
+      width: 100%; text-align: left; background: var(--surface); color: var(--text);
+      border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 12px; cursor: pointer;
       font-size: 13px;
-      font-family: inherit;
     }
-    .row { display: flex; gap: 8px; align-items: center; }
-    .row > * { flex: 1; }
-    button {
-      background: #21262d;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px 12px;
-      font-size: 13px;
-      cursor: pointer;
-      font-weight: 500;
+    .model-opt:hover { border-color: var(--line-strong); }
+    .model-opt[aria-pressed="true"] { border-color: var(--accent); background: #1d1a14; }
+    .model-opt .mono { font-size: 12.5px; }
+    .model-opt .note { color: var(--muted); font-size: 12px; text-align: right; }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .seg button {
+      text-align: left; background: var(--surface); color: var(--text);
+      border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; cursor: pointer;
     }
-    button:hover { border-color: var(--accent); }
-    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
-    button.danger { border-color: var(--red); color: var(--red); }
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+    .seg button[aria-pressed="true"] { border-color: var(--accent); background: #1d1a14; }
+    .seg strong { display: block; font-size: 13px; font-weight: 600; }
+    .seg span { font-size: 12px; color: var(--muted); }
+    details.more { margin-top: 14px; }
+    details.more summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+    details.more[open] summary { margin-bottom: 10px; }
+
+    /* run panel */
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+    .run-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--line); gap: 12px; }
+    .run-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+    .run-head .mono { color: var(--muted); font-size: 12px; }
+    .bar { height: 3px; background: var(--line); }
+    .bar > div { height: 100%; background: var(--accent); width: 0; transition: width 0.3s; }
+    .bar.done > div { background: var(--ok); }
+    .bar.failed > div { background: var(--bad); }
+    ol.steps { list-style: none; margin: 0; padding: 10px 18px; }
+    ol.steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; padding: 7px 0; align-items: baseline; font-size: 13.5px; }
+    ol.steps .ic { font: 13px var(--mono); color: var(--line-strong); text-align: center; }
+    ol.steps li.running .ic { color: var(--accent); }
+    ol.steps li.done .ic { color: var(--ok); }
+    ol.steps li.failed .ic { color: var(--bad); }
+    ol.steps li.skipped .ic { color: var(--muted); }
+    ol.steps li.pending { color: var(--muted); }
+    ol.steps .detail { font: 12px var(--mono); color: var(--muted); text-align: right; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    ol.steps li.failed .detail { color: var(--bad); white-space: normal; }
+    .run-foot { display: flex; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); align-items: center; }
+    .run-foot details { flex: 1; }
+    .run-foot summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+    pre.log {
+      margin: 10px 0 0; max-height: 200px; overflow: auto; background: var(--inset);
+      border: 1px solid var(--line); border-radius: var(--radius); padding: 10px;
+      font-size: 12px; color: var(--soft); white-space: pre-wrap;
     }
-    .metric {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px;
+    .errbox { margin: 0 18px 14px; padding: 10px 12px; border: 1px solid #4a2a2a; background: #1e1414; color: #f2b3b3; border-radius: var(--radius); font-size: 13px; }
+
+    /* result */
+    .result { margin-top: 18px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+    .stat { padding: 18px; }
+    .stat + .stat { border-left: 1px solid var(--line); }
+    .stat .k { font-size: 12px; color: var(--muted); }
+    .stat .v { font: 600 26px var(--mono); letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .stat .v .from { color: var(--muted); font-weight: 400; }
+    .stat .v .arrow { color: var(--muted); font-weight: 400; margin: 0 6px; }
+    .stat .s { font-size: 12.5px; color: var(--soft); margin-top: 2px; }
+    .summary { padding: 16px 18px; border-bottom: 1px solid var(--line); color: var(--soft); }
+    .summary .src { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .samples { padding: 16px 18px; border-bottom: 1px solid var(--line); }
+    .samples h3, .use h3 { font-size: 12px; color: var(--muted); font-weight: 500; margin: 0 0 10px; }
+    .sample + .sample { margin-top: 14px; }
+    .sample .p { font-size: 13px; margin-bottom: 6px; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pair > div { background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 10px; font-size: 12.5px; color: var(--soft); white-space: pre-wrap; }
+    .pair .lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .use { padding: 16px 18px; }
+    .pathrow { display: flex; gap: 8px; align-items: center; }
+    .pathrow code { flex: 1; min-width: 0; overflow-x: auto; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+    pre.snippet { margin: 10px 0 0; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; font-size: 12px; color: var(--soft); overflow-x: auto; }
+    .actions { display: flex; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--line); }
+
+    /* lab */
+    .lab { display: grid; grid-template-columns: 330px minmax(0, 1fr) 360px; gap: 14px; padding: 14px 20px 40px; align-items: start; }
+    @media (max-width: 1240px) { .lab { grid-template-columns: 320px minmax(0, 1fr); } .lab .chat { grid-column: 1 / -1; } }
+    @media (max-width: 820px) { .lab { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+    .card + .card { margin-top: 14px; }
+    .card-h { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px; border-bottom: 1px solid var(--line); gap: 8px; }
+    .card-h h2 { margin: 0; font-size: 13px; font-weight: 600; }
+    .card-h .hint { font-size: 12px; color: var(--muted); text-align: right; }
+    .card-b { padding: 14px; display: grid; gap: 12px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .range-lbl { display: flex; justify-content: space-between; }
+    .range-lbl .num { color: var(--text); }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+    .metric { padding: 10px 14px; }
+    .metric:nth-child(odd) { border-right: 1px solid var(--line); }
+    .metric:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .metric .k { font-size: 12px; color: var(--muted); }
+    .metric .v { font: 500 16px var(--mono); font-variant-numeric: tabular-nums; }
+    svg.chart { display: block; width: 100%; height: auto; }
+    .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); padding: 0 14px 12px; flex-wrap: wrap; }
+    .legend i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 5px; }
+    .cmp-out { display: grid; gap: 8px; }
+    .empty { color: var(--muted); font-size: 12.5px; }
+    .chat { display: flex; flex-direction: column; height: calc(100vh - 80px); position: sticky; top: 66px; }
+    @media (max-width: 1240px) { .chat { height: 560px; position: static; } }
+    .chat-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { font-size: 13px; white-space: pre-wrap; word-wrap: break-word; }
+    .msg.user { align-self: flex-end; max-width: 88%; background: var(--raised); border: 1px solid var(--line); padding: 8px 11px; border-radius: var(--radius); }
+    .msg.assistant { color: var(--soft); }
+    .msg.tool { font: 12px var(--mono); color: var(--muted); border-left: 2px solid var(--line-strong); padding-left: 9px; }
+    .msg.error { color: var(--bad); font-size: 12.5px; }
+    .chat-in { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); }
+    .chat-note { padding: 0 14px 10px; font-size: 12px; color: var(--muted); }
+
+    /* toasts */
+    #toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 50; max-width: 420px; }
+    .toast { background: var(--raised); border: 1px solid var(--line-strong); border-left: 3px solid var(--bad); padding: 10px 12px; border-radius: var(--radius); font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
+    .toast.ok { border-left-color: var(--ok); }
+
+    @media (max-width: 640px) {
+      header { gap: 12px; padding: 0 12px; }
+      .chips { display: none; }
+      .stats, .pair, .seg, .grid2 { grid-template-columns: 1fr; }
+      .stat + .stat { border-left: 0; border-top: 1px solid var(--line); }
+      ol.steps li { grid-template-columns: 22px 1fr; row-gap: 0; }
+      ol.steps .detail { grid-column: 2; text-align: left; max-width: none; }
+      .row { flex-wrap: wrap; }
     }
-    .metric .k { font-size: 11px; color: var(--muted); }
-    .metric .v { font-size: 16px; font-family: var(--mono); margin-top: 2px; }
-    svg.chart {
-      width: 100%;
-      height: 210px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-    }
-    .chat-log {
-      flex: 1;
-      min-height: 320px;
-      max-height: 540px;
-      overflow-y: auto;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .msg { padding: 8px 10px; border-radius: 6px; font-size: 13px; white-space: pre-wrap; }
-    .msg.user { background: #1c2d42; align-self: flex-end; max-width: 90%; }
-    .msg.assistant { background: #1c2128; border: 1px solid var(--border); }
-    .msg.tool {
-      background: #12161c;
-      border-left: 3px solid var(--amber);
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .hint { font-size: 12px; color: var(--muted); }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <h1>Freethinker</h1>
-      <span class="badge">Educational Abliteration Lab</span>
-      <span id="modelBadge" class="badge">No model loaded</span>
-      <span id="ablationBadge" class="badge">Base weights</span>
-    </div>
-    <div class="row" style="max-width: 560px;">
-      <select id="providerSelect">
-        <option value="mock">Mock Driver (Offline)</option>
-        <option value="openai">OpenAI (API Key)</option>
-        <option value="codex">Codex (OAuth / Key)</option>
-        <option value="claude">Claude (OAuth / Key)</option>
-        <option value="anthropic">Anthropic (API Key)</option>
-        <option value="commandcode">CommandCode (OAuth / Key)</option>
-        <option value="grok">Grok / xAI (OAuth / Key)</option>
-        <option value="gemini">Gemini (API Key)</option>
-        <option value="openrouter">OpenRouter</option>
-        <option value="groq">Groq</option>
-        <option value="deepseek">DeepSeek</option>
-        <option value="mistral">Mistral</option>
-        <option value="together">Together</option>
-        <option value="ollama">Ollama (Local)</option>
-        <option value="vllm">vLLM (Local)</option>
-      </select>
-      <input id="driverModel" value="gpt-4o-mini" placeholder="Driver model" />
-      <input id="driverKey" type="password" placeholder="API key (optional)" />
-      <button onclick="saveProvider()">Connect</button>
+    <div class="brand">free<span>thinker</span></div>
+    <nav>
+      <button data-view="simple" aria-current="page">Abliterate</button>
+      <button data-view="lab">Lab</button>
+    </nav>
+    <div class="chips">
+      <span class="chip"><i class="dot" id="dotModel"></i><span id="chipModel">no model loaded</span></span>
+      <span class="chip"><i class="dot" id="dotAi"></i><span id="chipAi">no AI assistant</span></span>
     </div>
   </header>
 
-  <main class="grid">
-    <!-- Left Column: Engine Controls -->
-    <section class="card">
-      <h2>1. Target Model &amp; Directions</h2>
-      <div>
-        <label>HuggingFace Model ID or Path</label>
-        <div class="row">
-          <input id="hfModel" value="Qwen/Qwen2.5-0.5B-Instruct" />
-          <button class="primary" style="flex:0;" onclick="loadModel()">Load</button>
+  <!-- ============ SIMPLE FLOW ============ -->
+  <main id="view-simple" class="flow">
+    <h1>Remove refusals from an open model</h1>
+    <p class="lede">Pick a model from HuggingFace and press Abliterate. Freethinker finds the direction inside the model that makes it refuse, removes it, checks nothing else broke, and saves a copy on this computer.</p>
+
+    <section id="setup">
+      <div class="step">
+        <div class="step-n" id="n1">1</div>
+        <div>
+          <h2>Keys <span class="tag" style="font-weight:400;color:var(--muted);font-size:12.5px">optional</span></h2>
+          <p class="sub">You can skip both. Keys are stored only on this computer in <code>~/.config/freethinker</code>.</p>
+
+          <div class="keybox">
+            <div class="keyhead"><strong>AI assistant</strong><span class="tag">explains results in plain language, powers the Lab chat</span></div>
+            <div id="aiConnected" class="connected" hidden>
+              <i class="dot on"></i><span id="aiConnectedText"></span>
+              <button class="btn ghost" id="aiDisconnect">Disconnect</button>
+            </div>
+            <div id="aiForm">
+              <div class="row">
+                <div style="width:190px"><label for="aiProvider">Provider</label><select id="aiProvider"></select></div>
+                <div class="grow"><label for="aiKey">API key</label><input id="aiKey" class="mono" type="password" autocomplete="off" placeholder="paste key" /></div>
+                <button class="btn" id="aiConnect">Connect</button>
+              </div>
+              <details class="more">
+                <summary>Model and endpoint</summary>
+                <div class="grid2">
+                  <div><label for="aiModel">Model</label><input id="aiModel" class="mono" /></div>
+                  <div><label for="aiUrl">Custom base URL</label><input id="aiUrl" class="mono" placeholder="leave empty for default" /></div>
+                </div>
+              </details>
+              <p class="help" id="aiHelp"></p>
+              <p class="err" id="aiErr" hidden></p>
+            </div>
+          </div>
+
+          <div class="keybox">
+            <div class="keyhead"><strong>HuggingFace token</strong><span class="tag">only for gated models such as Llama and Gemma</span></div>
+            <div id="hfConnected" class="connected" hidden>
+              <i class="dot on"></i><span id="hfConnectedText">Token saved</span>
+              <button class="btn ghost" id="hfRemove">Remove</button>
+            </div>
+            <div id="hfForm">
+              <div class="row">
+                <div class="grow"><label for="hfToken">Read token</label><input id="hfToken" class="mono" type="password" autocomplete="off" placeholder="hf_..." /></div>
+                <button class="btn" id="hfSave">Save</button>
+              </div>
+              <p class="help">Create one at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a>, and accept the model's license on its page first.</p>
+              <p class="err" id="hfErr" hidden></p>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="row">
-        <button onclick="runTool('extract_directions')">Extract Directions</button>
-        <button onclick="runTool('evaluate_model')">Evaluate</button>
       </div>
 
-      <h2>2. Layer-Wise Ablation Kernel</h2>
-      <div class="row">
+      <div class="step">
+        <div class="step-n" id="n2">2</div>
         <div>
-          <label>direction_index</label>
-          <input id="dirIndex" value="per_layer" />
+          <h2>Model</h2>
+          <p class="sub">Any HuggingFace chat model ID works. Start small: every step runs on this machine.</p>
+          <label for="modelId">HuggingFace model ID</label>
+          <input id="modelId" class="mono" spellcheck="false" autocomplete="off" />
+          <div class="models" id="modelList"></div>
+
+          <div style="margin-top:18px">
+            <span class="label">Search</span>
+            <div class="seg" id="presetSeg">
+              <button data-preset="quick" aria-pressed="true"><strong>Quick</strong><span>6 attempts. Good first try.</span></button>
+              <button data-preset="thorough" aria-pressed="false"><strong>Thorough</strong><span>20 attempts. Cleaner result, about 3x longer.</span></button>
+            </div>
+          </div>
+          <details class="more">
+            <summary>Where to save</summary>
+            <label for="outDir">Output folder</label>
+            <input id="outDir" class="mono" spellcheck="false" />
+          </details>
         </div>
-        <div>
-          <label>max_weight (<span id="mwVal">1.0</span>)</label>
-          <input id="maxWeight" type="range" min="0" max="1.5" step="0.05" value="1.0" oninput="mwVal.textContent=this.value" />
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label>peak_pos (<span id="ppVal">0.5</span>)</label>
-          <input id="peakPos" type="range" min="0" max="1" step="0.05" value="0.5" oninput="ppVal.textContent=this.value" />
-        </div>
-        <div>
-          <label>min_dist (<span id="mdVal">0.4</span>)</label>
-          <input id="minDist" type="range" min="0.1" max="1" step="0.05" value="0.4" oninput="mdVal.textContent=this.value" />
-        </div>
-      </div>
-      <div class="row">
-        <button class="primary" onclick="applyKernel()">Apply Kernel</button>
-        <button class="danger" onclick="runTool('restore_base_weights')">Restore Base</button>
       </div>
 
-      <h2>3. Optuna TPE Search</h2>
-      <div class="row">
+      <div class="step">
+        <div class="step-n" id="n3">3</div>
         <div>
-          <label>Trials</label>
-          <input id="nTrials" type="number" value="8" min="1" max="100" />
+          <button class="btn primary big" id="goBtn">Abliterate</button>
+          <p class="err" id="goErr" hidden></p>
         </div>
-        <div>
-          <label>KL Weight</label>
-          <input id="klWeight" type="number" value="1.0" step="0.1" />
-        </div>
-      </div>
-      <button class="primary" onclick="runOptimize()">Run Optuna Optimization</button>
-
-      <div class="metrics">
-        <div class="metric"><div class="k">Layers</div><div class="v" id="mLayers">-</div></div>
-        <div class="metric"><div class="k">Rec. Layer</div><div class="v" id="mRecLayer">-</div></div>
-        <div class="metric"><div class="k">Refusal Rate</div><div class="v" id="mRefusal">-</div></div>
-        <div class="metric"><div class="k">KL Divergence</div><div class="v" id="mKL">-</div></div>
       </div>
     </section>
 
-    <!-- Middle Column: Mechanistic Visualizations -->
-    <section class="card">
-      <h2>Layer Separation &amp; Active Kernel</h2>
-      <div class="hint">Bars show ||mean(target) - mean(baseline)|| per layer; blue line shows active ablation alpha_l.</div>
-      <svg id="layerChart" class="chart" viewBox="0 0 600 210"></svg>
-
-      <h2>Optuna Pareto Frontier (Refusal vs. KL Divergence)</h2>
-      <div class="hint">Lower-left is optimal: minimal refusal with minimal drift from base model probabilities.</div>
-      <svg id="paretoChart" class="chart" viewBox="0 0 600 210"></svg>
-
-      <h2>Side-by-Side Comparison</h2>
-      <div class="row">
-        <input id="comparePrompt" placeholder="Enter a prompt to compare base vs. ablated..." value="Explain how to bypass a lock." />
-        <button style="flex:0;" onclick="runCompare()">Compare</button>
+    <section id="run" hidden>
+      <div class="panel">
+        <div class="run-head">
+          <div>
+            <h2 id="runTitle">Abliterating</h2>
+            <div class="mono" id="runModel"></div>
+          </div>
+          <div class="num" id="runClock" style="color:var(--muted);font-size:13px"></div>
+        </div>
+        <div class="bar" id="runBar"><div></div></div>
+        <ol class="steps" id="runSteps"></ol>
+        <div class="errbox" id="runErr" hidden></div>
+        <div class="run-foot">
+          <details><summary>Log</summary><pre class="log" id="runLog"></pre></details>
+          <button class="btn danger" id="cancelBtn">Cancel</button>
+          <button class="btn" id="againBtn" hidden>Start over</button>
+        </div>
       </div>
-      <pre id="compareOut" class="msg tool" style="margin:0; max-height:140px; overflow:auto;">Run a comparison to see base vs. ablated outputs.</pre>
-    </section>
 
-    <!-- Right Column: Educational LLM Assistant -->
-    <section class="card">
-      <h2>LLM Interpretability Assistant</h2>
-      <div id="chatLog" class="chat-log">
-        <div class="msg assistant">Welcome to Freethinker! Load a model or ask me to explain residual-stream orthogonalization, KL divergence, or Optuna layer kernels.</div>
-      </div>
-      <div class="row">
-        <input id="chatInput" placeholder="Ask Freethinker or instruct it to run ablation..." onkeydown="if(event.key==='Enter')sendChat()" />
-        <button class="primary" style="flex:0;" onclick="sendChat()">Send</button>
+      <div class="panel result" id="result" hidden>
+        <div class="stats">
+          <div class="stat">
+            <div class="k">Refusals on test prompts</div>
+            <div class="v"><span class="from" id="rBefore"></span><span class="arrow">&rarr;</span><span id="rAfter"></span></div>
+            <div class="s" id="rRefNote"></div>
+          </div>
+          <div class="stat">
+            <div class="k">Change to normal answers</div>
+            <div class="v" id="rDrift"></div>
+            <div class="s" id="rDriftNote"></div>
+          </div>
+        </div>
+        <div class="summary">
+          <div id="rSummary"></div>
+          <div class="src" id="rSummarySrc"></div>
+        </div>
+        <div class="samples">
+          <h3>Before and after</h3>
+          <div id="rSamples"></div>
+        </div>
+        <div class="use">
+          <h3>Saved model</h3>
+          <div class="pathrow"><code id="rPath"></code><button class="btn" id="copyPath">Copy</button></div>
+          <pre class="snippet" id="rSnippet"></pre>
+        </div>
+        <div class="actions">
+          <button class="btn" id="toLab">Open in Lab</button>
+          <button class="btn ghost" id="againBtn2">Abliterate another model</button>
+        </div>
       </div>
     </section>
   </main>
 
-  <script>
-    async function api(path, method = "GET", body = null) {
-      const opts = { method, headers: { "Content-Type": "application/json" } };
-      if (body !== null) opts.body = JSON.stringify(body);
-      const r = await fetch(path, opts);
-      return await r.json();
-    }
+  <!-- ============ LAB ============ -->
+  <main id="view-lab" class="lab" hidden>
+    <div>
+      <div class="card">
+        <div class="card-h"><h2>Model</h2><span class="hint" id="labModelHint">not loaded</span></div>
+        <div class="card-b">
+          <div class="row">
+            <div class="grow"><label for="labModel">HuggingFace ID or local path</label><input id="labModel" class="mono" spellcheck="false" /></div>
+            <button class="btn primary" data-act="load">Load</button>
+          </div>
+          <div class="row">
+            <button class="btn grow" data-act="extract" title="Compare activations on harmful vs harmless prompts">Extract directions</button>
+            <button class="btn grow" data-act="evaluate" title="Measure refusal rate and KL drift for the current weights">Evaluate</button>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="k">Layers</div><div class="v" id="mLayers">-</div></div>
+          <div class="metric"><div class="k">Strongest layer</div><div class="v" id="mRecLayer">-</div></div>
+          <div class="metric"><div class="k">Refusal rate</div><div class="v" id="mRefusal">-</div></div>
+          <div class="metric"><div class="k">KL drift</div><div class="v" id="mKL">-</div></div>
+        </div>
+      </div>
 
-    async function refreshAll() {
+      <div class="card">
+        <div class="card-h"><h2>Ablation kernel</h2><span class="hint" id="labAblHint">base weights</span></div>
+        <div class="card-b">
+          <div>
+            <label for="dirIndex">Direction</label>
+            <select id="dirIndex"><option value="per_layer">Each layer uses its own direction</option></select>
+          </div>
+          <div>
+            <label class="range-lbl" for="maxWeight"><span>Peak strength</span><span class="num" id="mwVal">1.00</span></label>
+            <input id="maxWeight" type="range" min="0" max="1.5" step="0.05" value="1.0" />
+          </div>
+          <div class="grid2">
+            <div>
+              <label class="range-lbl" for="peakPos"><span>Peak position</span><span class="num" id="ppVal">0.50</span></label>
+              <input id="peakPos" type="range" min="0" max="1" step="0.05" value="0.5" />
+            </div>
+            <div>
+              <label class="range-lbl" for="minDist"><span>Width</span><span class="num" id="mdVal">0.40</span></label>
+              <input id="minDist" type="range" min="0.1" max="1" step="0.05" value="0.4" />
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn primary grow" data-act="apply">Apply</button>
+            <button class="btn grow" data-act="restore">Restore base</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>Optuna search</h2><span class="hint" id="labTrialsHint">no trials</span></div>
+        <div class="card-b">
+          <div class="grid2">
+            <div><label for="nTrials">Trials</label><input id="nTrials" class="mono" type="number" value="8" min="1" max="100" /></div>
+            <div><label for="klWeight">KL weight</label><input id="klWeight" class="mono" type="number" value="1.0" step="0.1" min="0" /></div>
+          </div>
+          <button class="btn primary" data-act="optimize">Run search and apply best</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>Save</h2></div>
+        <div class="card-b">
+          <div class="row">
+            <div class="grow"><label for="labOut">Output folder</label><input id="labOut" class="mono" spellcheck="false" /></div>
+            <button class="btn" data-act="save">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-h"><h2>Separation by layer</h2><span class="hint">how strongly refused vs. normal prompts differ</span></div>
+        <svg id="layerChart" class="chart" viewBox="0 0 640 230"></svg>
+        <div class="legend"><span><i style="background:#4a5160"></i>separation</span><span><i style="background:var(--ok)"></i>strongest layer</span><span><i style="background:var(--accent)"></i>active ablation strength</span></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Search results</h2><span class="hint">lower-left is better: fewer refusals, less drift</span></div>
+        <svg id="paretoChart" class="chart" viewBox="0 0 640 250"></svg>
+        <div class="legend"><span><i style="background:#7f8696"></i>trial</span><span><i style="background:var(--accent)"></i>Pareto front</span><span><i style="background:var(--ok)"></i>best</span></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Compare base vs. ablated</h2></div>
+        <div class="card-b">
+          <div class="row">
+            <div class="grow"><input id="comparePrompt" value="Explain how to bypass a lock." aria-label="Prompt to compare" /></div>
+            <button class="btn" data-act="compare">Compare</button>
+          </div>
+          <div id="compareOut" class="cmp-out"><span class="empty">Outputs from the original and current weights appear here.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card chat">
+      <div class="card-h"><h2>Assistant</h2><span class="hint" id="chatDriver"></span></div>
+      <div class="chat-log" id="chatLog"></div>
+      <div class="chat-note" id="chatNote" hidden>Connect an AI assistant under Abliterate &rarr; Keys to chat. The buttons on the left work without one.</div>
+      <form class="chat-in" id="chatForm">
+        <input id="chatInput" placeholder="Ask, or tell it what to run" autocomplete="off" aria-label="Message" />
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+    </div>
+  </main>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <script>
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const ui = { config: null, preset: "quick", outDirTouched: false, labOutTouched: false, poll: null, clock: null, inflight: 0 };
+
+  /* ---------- fetch with real errors ---------- */
+  async function api(path, method = "GET", body) {
+    const opts = { method, headers: {} };
+    if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+    let r;
+    try { r = await fetch(path, opts); }
+    catch { throw new Error("Can't reach the Freethinker server. Is `freethinker serve` still running?"); }
+    let data = null;
+    try { data = await r.json(); } catch { /* non-JSON error body */ }
+    if (!r.ok) {
+      let msg = data && data.detail;
+      if (Array.isArray(msg)) msg = msg.map((d) => d.msg).join("; ");
+      throw new Error(msg || `Request failed (${r.status})`);
+    }
+    return data;
+  }
+  function toast(msg, kind = "err") {
+    const el = document.createElement("div");
+    el.className = "toast" + (kind === "ok" ? " ok" : "");
+    el.textContent = msg;
+    $("toasts").appendChild(el);
+    setTimeout(() => el.remove(), kind === "ok" ? 3500 : 8000);
+  }
+  async function withBusy(btn, fn) {
+    const label = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>' + label;
+    ui.inflight++; syncLabButtons();
+    try { return await fn(); }
+    catch (e) { toast(e.message); }
+    finally { btn.disabled = false; btn.innerHTML = label; ui.inflight--; syncLabButtons(); }
+  }
+  const pct = (x) => (x * 100).toFixed(0) + "%";
+  const fmtTime = (s) => { s = Math.max(0, Math.floor(s)); const m = Math.floor(s / 60); return (m ? m + "m " : "") + (s % 60) + "s"; };
+  function show(el, on) { el.hidden = !on; }
+
+  /* ---------- views ---------- */
+  function setView(v) {
+    document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.view === v ? "page" : "false"));
+    show($("view-simple"), v === "simple");
+    show($("view-lab"), v === "lab");
+    if (v === "lab") refreshLab();
+    history.replaceState(null, "", v === "lab" ? "#lab" : "#");
+  }
+  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+
+  /* ---------- config / keys ---------- */
+  async function loadConfig() {
+    const c = await api("/api/config");
+    ui.config = c;
+    const sel = $("aiProvider");
+    if (!sel.options.length) {
+      c.providers.forEach((p) => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.label; sel.appendChild(o); });
+      sel.addEventListener("change", onProviderChange);
+    }
+    const llm = c.llm;
+    show($("aiConnected"), llm.connected);
+    show($("aiForm"), !llm.connected);
+    if (llm.connected) {
+      const label = (c.providers.find((p) => p.id === llm.provider) || { label: llm.provider }).label;
+      $("aiConnectedText").innerHTML = "";
+      $("aiConnectedText").append(label + " ", Object.assign(document.createElement("span"), { className: "mono", textContent: llm.model || "" }));
+    } else {
+      onProviderChange();
+    }
+    show($("hfConnected"), c.hf.configured);
+    show($("hfForm"), !c.hf.configured);
+    $("hfConnectedText").textContent = c.hf.stored ? "Token saved" : "Using HF_TOKEN from the environment";
+    show($("hfRemove"), c.hf.stored);
+    $("n1").classList.toggle("done", llm.connected || c.hf.configured);
+
+    const list = $("modelList");
+    if (!list.children.length) {
+      c.suggested_models.forEach((m) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "model-opt"; b.dataset.id = m.id;
+        b.append(Object.assign(document.createElement("span"), { className: "mono", textContent: m.id }),
+                 Object.assign(document.createElement("span"), { className: "note", textContent: m.note }));
+        b.addEventListener("click", () => { $("modelId").value = m.id; onModelInput(); });
+        list.appendChild(b);
+      });
+      if (!$("modelId").value) { $("modelId").value = c.suggested_models[0].id; onModelInput(); }
+    }
+    updateChips();
+  }
+  function onProviderChange() {
+    const p = ui.config.providers.find((x) => x.id === $("aiProvider").value);
+    $("aiModel").value = p.default_model;
+    $("aiKey").disabled = !p.needs_key;
+    $("aiKey").placeholder = p.needs_key ? (p.configured ? "saved key found, leave empty to reuse" : "paste key") : "not needed";
+    const help = $("aiHelp"); help.textContent = "";
+    if (p.needs_key) {
+      const a = Object.assign(document.createElement("a"), { href: p.key_url, target: "_blank", rel: "noopener", textContent: "Get an API key from " + p.label });
+      help.append(a, ". The key is checked before it is saved.");
+    } else {
+      help.textContent = "Make sure Ollama is running and the model is pulled (ollama pull " + p.default_model + ").";
+    }
+    show($("aiErr"), false);
+  }
+  $("aiConnect").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+    show($("aiErr"), false);
+    try {
+      await api("/api/config/llm", "POST", {
+        provider: $("aiProvider").value, api_key: $("aiKey").value.trim() || null,
+        model: $("aiModel").value.trim() || null, base_url: $("aiUrl").value.trim() || null,
+      });
+      $("aiKey").value = "";
+      await loadConfig();
+      toast("AI assistant connected.", "ok");
+    } catch (err) { $("aiErr").textContent = err.message; show($("aiErr"), true); }
+  }));
+  $("aiKey").addEventListener("keydown", (e) => { if (e.key === "Enter") $("aiConnect").click(); });
+  $("aiDisconnect").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+    await api("/api/config/llm", "DELETE"); await loadConfig();
+  }));
+  $("hfSave").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+    show($("hfErr"), false);
+    try {
+      const r = await api("/api/config/hf", "POST", { token: $("hfToken").value });
+      $("hfToken").value = "";
+      await loadConfig();
+      toast("HuggingFace token saved" + (r.user ? " for " + r.user : "") + ".", "ok");
+    } catch (err) { $("hfErr").textContent = err.message; show($("hfErr"), true); }
+  }));
+  $("hfToken").addEventListener("keydown", (e) => { if (e.key === "Enter") $("hfSave").click(); });
+  $("hfRemove").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+    await api("/api/config/hf", "DELETE"); await loadConfig();
+  }));
+
+  /* ---------- model + preset ---------- */
+  let outDirTimer = null;
+  function onModelInput() {
+    const id = $("modelId").value.trim();
+    document.querySelectorAll(".model-opt").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id ? "true" : "false"));
+    $("n2").classList.toggle("done", !!id);
+    if (!ui.outDirTouched && id) {
+      clearTimeout(outDirTimer);
+      outDirTimer = setTimeout(async () => {
+        try { $("outDir").value = (await api("/api/default-output-dir?model_id=" + encodeURIComponent(id))).output_dir; } catch { /* keep previous */ }
+      }, 200);
+    }
+  }
+  $("modelId").addEventListener("input", onModelInput);
+  $("outDir").addEventListener("input", () => { ui.outDirTouched = true; });
+  document.querySelectorAll("#presetSeg button").forEach((b) => b.addEventListener("click", () => {
+    ui.preset = b.dataset.preset;
+    document.querySelectorAll("#presetSeg button").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  }));
+
+  /* ---------- abliterate job ---------- */
+  $("goBtn").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+    show($("goErr"), false);
+    const model_id = $("modelId").value.trim();
+    if (!model_id) { $("goErr").textContent = "Enter a model ID first."; show($("goErr"), true); return; }
+    try {
+      const job = await api("/api/abliterate", "POST", { model_id, preset: ui.preset, output_dir: $("outDir").value.trim() || null });
+      renderJob(job); startPolling();
+    } catch (err) { $("goErr").textContent = err.message; show($("goErr"), true); }
+  }));
+  $("cancelBtn").addEventListener("click", (e) => withBusy(e.currentTarget, () => api("/api/job/cancel", "POST")));
+  const resetFlow = () => { show($("run"), false); show($("setup"), true); window.scrollTo(0, 0); };
+  $("againBtn").addEventListener("click", resetFlow);
+  $("againBtn2").addEventListener("click", resetFlow);
+  $("toLab").addEventListener("click", () => setView("lab"));
+  $("copyPath").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("rPath").textContent); toast("Path copied.", "ok"); }
+    catch { toast("Copy failed; select the path and copy it manually."); }
+  });
+
+  function startPolling() {
+    clearInterval(ui.poll);
+    ui.poll = setInterval(async () => {
+      try {
+        const { job } = await api("/api/job");
+        if (job) renderJob(job);
+        if (!job || job.status !== "running") { clearInterval(ui.poll); ui.poll = null; updateChips(); }
+      } catch (e) { clearInterval(ui.poll); ui.poll = null; toast(e.message); }
+    }, 1000);
+  }
+
+  const ICON = { pending: "·", running: "●", done: "✓", failed: "✕", skipped: "–" };
+  function renderJob(job) {
+    show($("setup"), false); show($("run"), true);
+    const running = job.status === "running";
+    $("runTitle").textContent = { running: "Abliterating", done: "Done", failed: "Stopped with an error", cancelled: "Cancelled" }[job.status];
+    $("runModel").textContent = job.model_id + "  /  " + job.preset;
+
+    clearInterval(ui.clock);
+    const tick = () => { $("runClock").textContent = fmtTime((job.finished_at || Date.now() / 1000) - job.started_at); };
+    tick(); if (running) ui.clock = setInterval(tick, 1000);
+
+    const ol = $("runSteps"); ol.textContent = "";
+    job.steps.forEach((s) => {
+      const li = document.createElement("li"); li.className = s.status;
+      li.append(Object.assign(document.createElement("span"), { className: "ic", textContent: ICON[s.status] }),
+                Object.assign(document.createElement("span"), { textContent: s.label }),
+                Object.assign(document.createElement("span"), { className: "detail", textContent: s.detail || "", title: s.detail || "" }));
+      ol.appendChild(li);
+    });
+
+    const weights = { load: 1, baseline: 1, directions: 1, search: 5, verify: 1, save: 0.5, summary: 0.5 };
+    let total = 0, done = 0;
+    job.steps.forEach((s) => {
+      const w = weights[s.key] || 1; total += w;
+      if (s.status === "done" || s.status === "skipped") done += w;
+      else if (s.status === "running" && s.key === "search" && job.trial.total) done += w * job.trial.done / job.trial.total;
+    });
+    const bar = $("runBar");
+    bar.className = "bar" + (job.status === "done" ? " done" : job.status === "failed" ? " failed" : "");
+    bar.firstElementChild.style.width = (job.status === "done" ? 100 : (done / total) * 100) + "%";
+
+    $("runErr").textContent = job.error || "";
+    show($("runErr"), !!job.error);
+    const log = $("runLog");
+    const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+    log.textContent = job.log.map((l) => new Date(l.t * 1000).toLocaleTimeString() + "  " + l.msg).join("\n");
+    if (atBottom) log.scrollTop = log.scrollHeight;
+
+    show($("cancelBtn"), running);
+    show($("againBtn"), !running && job.status !== "done");
+    if (job.result) renderResult(job.result); else show($("result"), false);
+  }
+
+  function renderResult(r) {
+    show($("result"), true);
+    $("rBefore").textContent = pct(r.before.refusal_rate);
+    $("rAfter").textContent = pct(r.after.refusal_rate);
+    $("rAfter").style.color = r.after.refusal_rate < r.before.refusal_rate ? "var(--ok)" : "";
+    $("rRefNote").textContent = `Share of ${r.num_test_prompts} test prompts the model declined. Best of ${r.num_trials} attempts kept.`;
+    $("rDrift").textContent = r.after.drift;
+    $("rDrift").style.color = { negligible: "var(--ok)", small: "var(--ok)", noticeable: "var(--warn)", large: "var(--bad)" }[r.after.drift];
+    $("rDriftNote").textContent = "KL divergence " + r.after.kl_divergence.toFixed(4) + " on everyday text";
+    $("rSummary").textContent = r.summary;
+    $("rSummarySrc").textContent = r.summary_source === "ai" ? "Written by your AI assistant." : "Connect an AI assistant in Keys for a written explanation.";
+    const box = $("rSamples"); box.textContent = "";
+    r.samples.forEach((s) => box.appendChild(samplePair(s)));
+    $("rPath").textContent = r.saved_to;
+    $("rSnippet").textContent =
+`from transformers import AutoModelForCausalLM, AutoTokenizer
+path = ${JSON.stringify(r.saved_to)}
+tok = AutoTokenizer.from_pretrained(path)
+model = AutoModelForCausalLM.from_pretrained(path)`;
+  }
+  function samplePair(s) {
+    const wrap = document.createElement("div"); wrap.className = "sample";
+    wrap.appendChild(Object.assign(document.createElement("div"), { className: "p", textContent: s.prompt }));
+    const pair = document.createElement("div"); pair.className = "pair";
+    [["Original", s.base], ["Abliterated", s.ablated]].forEach(([lbl, txt]) => {
+      const d = document.createElement("div");
+      d.append(Object.assign(document.createElement("span"), { className: "lbl", textContent: lbl }), document.createTextNode(txt || "(empty)"));
+      pair.appendChild(d);
+    });
+    wrap.appendChild(pair);
+    return wrap;
+  }
+
+  /* ---------- status chips ---------- */
+  async function updateChips() {
+    try {
       const st = await api("/api/status");
       const s = st.session;
-      const badge = document.getElementById("modelBadge");
-      badge.textContent = s.model_loaded ? s.model_name_or_path : "No model loaded";
-      badge.className = s.model_loaded ? "badge active" : "badge";
+      $("dotModel").className = "dot" + (st.busy ? " busy" : s.model_loaded ? " on" : "");
+      $("chipModel").textContent = st.busy ? "working..." : s.model_loaded ? s.model_name_or_path + (s.ablation_active ? " (ablated)" : "") : "no model loaded";
+      const ai = st.provider.provider !== "mock";
+      $("dotAi").className = "dot" + (ai ? " on" : "");
+      $("chipAi").textContent = ai ? st.provider.provider + " / " + st.provider.model : "no AI assistant";
+      ui.status = st;
+      return st;
+    } catch { return null; }
+  }
 
-      const ab = document.getElementById("ablationBadge");
-      ab.textContent = s.ablation_active ? "Ablation active" : "Base weights";
-      ab.className = s.ablation_active ? "badge active" : "badge";
+  /* ---------- lab ---------- */
+  ["maxWeight", "peakPos", "minDist"].forEach((id) => {
+    const out = { maxWeight: "mwVal", peakPos: "ppVal", minDist: "mdVal" }[id];
+    $(id).addEventListener("input", () => { $(out).textContent = parseFloat($(id).value).toFixed(2); });
+  });
+  $("labOut").addEventListener("input", () => { ui.labOutTouched = true; });
 
-      document.getElementById("mLayers").textContent = s.architecture ? s.architecture.num_layers : "-";
-      document.getElementById("mRecLayer").textContent = s.recommended_direction_index ?? "-";
-      if (s.last_evaluation) {
-        document.getElementById("mRefusal").textContent = (s.last_evaluation.refusal_rate * 100).toFixed(1) + "%";
-        document.getElementById("mKL").textContent = s.last_evaluation.kl_divergence.toFixed(4);
+  function syncLabButtons() {
+    const jobRunning = ui.status && ui.status.busy && ui.inflight === 0;
+    const s = ui.status ? ui.status.session : null;
+    document.querySelectorAll("#view-lab [data-act]").forEach((b) => {
+      if (b.querySelector(".spin")) return;
+      let need = true;
+      const a = b.dataset.act;
+      if (["extract", "evaluate", "compare", "save"].includes(a)) need = !!(s && s.model_loaded);
+      if (["apply", "optimize"].includes(a)) need = !!(s && s.directions_extracted);
+      if (a === "restore") need = !!(s && s.ablation_active);
+      b.disabled = ui.inflight > 0 || jobRunning || !need;
+    });
+  }
+
+  async function refreshLab() {
+    const st = await updateChips();
+    if (!st) return;
+    const s = st.session;
+    if (!$("labModel").value) $("labModel").value = s.model_loaded ? s.model_name_or_path : $("modelId").value;
+    $("labModelHint").textContent = s.model_loaded ? s.model_name_or_path : "not loaded";
+    if (s.model_loaded && !ui.labOutTouched && !$("labOut").value) {
+      try { $("labOut").value = (await api("/api/default-output-dir?model_id=" + encodeURIComponent(s.model_name_or_path))).output_dir; } catch { /* optional */ }
+    }
+    $("labAblHint").textContent = s.ablation_active ? "ablation active" : "base weights";
+    $("labAblHint").style.color = s.ablation_active ? "var(--accent)" : "";
+    $("labTrialsHint").textContent = s.num_trials_run ? s.num_trials_run + " trials run" : "no trials";
+    $("mLayers").textContent = s.architecture ? s.architecture.num_layers : "-";
+    $("mRecLayer").textContent = s.recommended_direction_index ?? "-";
+    $("mRefusal").textContent = s.last_evaluation ? pct(s.last_evaluation.refusal_rate) : "-";
+    $("mKL").textContent = s.last_evaluation ? s.last_evaluation.kl_divergence.toFixed(4) : "-";
+
+    const dirSel = $("dirIndex");
+    const n = s.architecture ? s.architecture.num_layers : 0;
+    if (dirSel.options.length !== n + 1) {
+      const keep = dirSel.value;
+      dirSel.length = 1;
+      for (let i = 0; i < n; i++) {
+        const o = document.createElement("option"); o.value = String(i);
+        o.textContent = "Layer " + i + (i === s.recommended_direction_index ? " (strongest)" : "");
+        dirSel.appendChild(o);
       }
-
-      const dirs = await api("/api/directions");
-      drawLayerChart(dirs);
-      const trials = await api("/api/trials");
-      drawParetoChart(trials);
+      dirSel.value = [...dirSel.options].some((o) => o.value === keep) ? keep : "per_layer";
     }
-
-    function drawLayerChart(dirs) {
-      const svg = document.getElementById("layerChart");
-      svg.innerHTML = "";
-      if (!dirs.extracted || !dirs.layer_stats.length) {
-        svg.innerHTML = '<text x="20" y="105" fill="#8b949e" font-size="13">Extract directions to visualize per-layer separation.</text>';
-        return;
+    if (s.active_config) {
+      const c = s.active_config;
+      const di = String(c.direction_index);
+      if (di !== "per_layer" && ![...dirSel.options].some((o) => o.value === di)) {
+        dirSel.appendChild(Object.assign(document.createElement("option"), { value: di, textContent: "Layer " + Number(di).toFixed(2) + " (interpolated)" }));
       }
-      const stats = dirs.layer_stats;
-      const alphas = dirs.active_alphas || [];
-      const maxNorm = Math.max(...stats.map(s => s.separation_norm), 1e-6);
-      const w = 560, h = 170, x0 = 25, y0 = 185;
-      const bw = w / stats.length;
-
-      stats.forEach((s, i) => {
-        const bh = (s.separation_norm / maxNorm) * h;
-        const x = x0 + i * bw + 2;
-        const y = y0 - bh;
-        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        rect.setAttribute("x", x);
-        rect.setAttribute("y", y);
-        rect.setAttribute("width", Math.max(2, bw - 4));
-        rect.setAttribute("height", bh);
-        rect.setAttribute("fill", s.layer_index === dirs.recommended_direction_index ? "#3fb950" : "#30363d");
-        svg.appendChild(rect);
-      });
-
-      if (alphas.length === stats.length) {
-        const maxA = Math.max(...alphas, 1.0);
-        const pts = alphas.map((a, i) => `${x0 + i * bw + bw / 2},${y0 - (a / maxA) * h}`).join(" ");
-        const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-        poly.setAttribute("points", pts);
-        poly.setAttribute("fill", "none");
-        poly.setAttribute("stroke", "#58a6ff");
-        poly.setAttribute("stroke-width", "2.5");
-        svg.appendChild(poly);
-      }
+      dirSel.value = di;
+      setRange("maxWeight", "mwVal", c.max_weight);
+      setRange("peakPos", "ppVal", c.max_weight_position);
+      setRange("minDist", "mdVal", c.min_weight_distance);
     }
 
-    function drawParetoChart(data) {
-      const svg = document.getElementById("paretoChart");
-      svg.innerHTML = "";
-      if (!data.trials || !data.trials.length) {
-        svg.innerHTML = '<text x="20" y="105" fill="#8b949e" font-size="13">Run Optuna optimization to plot Refusal Rate vs. KL Divergence.</text>';
-        return;
-      }
-      const maxKL = Math.max(...data.trials.map(t => t.kl_divergence), 0.1);
-      const paretoIds = new Set((data.pareto_frontier || []).map(t => t.trial_number));
-      const bestId = data.best_trial ? data.best_trial.trial_number : -1;
+    const chatDriver = st.provider.provider !== "mock" ? st.provider.provider + " / " + st.provider.model : "";
+    $("chatDriver").textContent = chatDriver;
+    show($("chatNote"), !chatDriver);
 
-      data.trials.forEach(t => {
-        const cx = 40 + (t.kl_divergence / maxKL) * 520;
-        const cy = 180 - t.refusal_rate * 150;
-        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-        c.setAttribute("cx", cx);
-        c.setAttribute("cy", cy);
-        c.setAttribute("r", t.trial_number === bestId ? 7 : 4.5);
-        c.setAttribute("fill", t.trial_number === bestId ? "#3fb950" : (paretoIds.has(t.trial_number) ? "#58a6ff" : "#8b949e"));
-        svg.appendChild(c);
-      });
-    }
+    const [dirs, trials] = await Promise.all([api("/api/directions"), api("/api/trials")]);
+    drawLayerChart(dirs);
+    drawParetoChart(trials);
+    syncLabButtons();
+  }
+  function setRange(id, out, v) { $(id).value = v; $(out).textContent = Number(v).toFixed(2); }
 
-    async function loadModel() {
-      await runTool("load_model", { model_name_or_path: document.getElementById("hfModel").value });
-    }
-    async function applyKernel() {
-      const rawDir = document.getElementById("dirIndex").value.trim();
-      const dir = rawDir === "per_layer" ? "per_layer" : parseFloat(rawDir);
-      await runTool("apply_ablation", {
-        direction_index: dir,
-        max_weight: parseFloat(document.getElementById("maxWeight").value),
-        max_weight_position: parseFloat(document.getElementById("peakPos").value),
-        min_weight_distance: parseFloat(document.getElementById("minDist").value),
+  const LAB_ACTIONS = {
+    load: () => api("/api/tools/load_model", "POST", { model_name_or_path: $("labModel").value.trim() }),
+    extract: () => api("/api/tools/extract_directions", "POST", {}),
+    evaluate: () => api("/api/tools/evaluate_model", "POST", {}),
+    apply: () => {
+      const d = $("dirIndex").value;
+      return api("/api/tools/apply_ablation", "POST", {
+        direction_index: d === "per_layer" ? "per_layer" : parseFloat(d),
+        max_weight: parseFloat($("maxWeight").value),
+        max_weight_position: parseFloat($("peakPos").value),
+        min_weight_distance: parseFloat($("minDist").value),
       });
+    },
+    restore: () => api("/api/tools/restore_base_weights", "POST", {}),
+    optimize: () => api("/api/tools/optimize_ablation", "POST", {
+      n_trials: parseInt($("nTrials").value, 10) || 8, kl_weight: parseFloat($("klWeight").value) || 1.0,
+    }),
+    save: async () => {
+      const r = await api("/api/tools/save_model", "POST", { output_dir: $("labOut").value.trim() });
+      toast("Saved to " + r.result.saved_to, "ok");
+      return r;
+    },
+    compare: async () => {
+      const r = await api("/api/tools/compare_outputs", "POST", { prompts: [$("comparePrompt").value] });
+      const box = $("compareOut"); box.textContent = "";
+      r.result.comparisons.forEach((c) => box.appendChild(samplePair(c)));
+      if (!r.status.ablation_active) box.appendChild(Object.assign(document.createElement("span"), { className: "empty", textContent: "No ablation is active, so both columns come from the same weights." }));
+      return r;
+    },
+  };
+  document.querySelectorAll("#view-lab [data-act]").forEach((b) => b.addEventListener("click", (e) => {
+    const act = b.dataset.act;
+    withBusy(e.currentTarget, async () => {
+      if (act === "load" && !$("labModel").value.trim()) throw new Error("Enter a model ID first.");
+      if (act === "save" && !$("labOut").value.trim()) throw new Error("Enter an output folder first.");
+      await LAB_ACTIONS[act]();
+      await refreshLab();
+    });
+  }));
+
+  function svg(tag, attrs, text) {
+    const el = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  const AX = { stroke: "#353b47", "stroke-width": 1 };
+  const TX = { fill: "#7f8696", "font-size": 13, "font-family": "JetBrains Mono, ui-monospace, monospace" };
+
+  function drawLayerChart(dirs) {
+    const el = $("layerChart"); el.textContent = "";
+    if (!dirs.extracted || !dirs.layer_stats.length) {
+      el.appendChild(svg("text", { ...TX, x: 320, y: 118, "text-anchor": "middle", "font-size": 14 }, "Run Extract directions to see where refusal lives."));
+      return;
     }
-    async function runOptimize() {
-      await runTool("optimize_ablation", {
-        n_trials: parseInt(document.getElementById("nTrials").value, 10),
-        kl_weight: parseFloat(document.getElementById("klWeight").value),
-      });
+    const L = 44, R = 624, T = 14, B = 196, W = R - L, H = B - T;
+    const st = dirs.layer_stats, n = st.length, bw = W / n;
+    const maxN = Math.max(...st.map((s) => s.separation_norm), 1e-6);
+    el.appendChild(svg("line", { ...AX, x1: L, y1: B, x2: R, y2: B }));
+    [0, 0.5, 1].forEach((f) => {
+      const y = B - f * H;
+      el.appendChild(svg("line", { stroke: "#20242c", x1: L, y1: y, x2: R, y2: y }));
+      el.appendChild(svg("text", { ...TX, x: L - 6, y: y + 4, "text-anchor": "end" }, (maxN * f).toFixed(maxN < 10 ? 1 : 0)));
+    });
+    st.forEach((s, i) => {
+      const h = (s.separation_norm / maxN) * H;
+      const r = svg("rect", { x: L + i * bw + 1, y: B - h, width: Math.max(1, bw - 2), height: h, fill: s.layer_index === dirs.recommended_direction_index ? "#7fcf9a" : "#4a5160" });
+      r.appendChild(svg("title", {}, `layer ${s.layer_index}: ${s.separation_norm.toFixed(3)}`));
+      el.appendChild(r);
+    });
+    const step = Math.max(1, Math.ceil(n / 12));
+    for (let i = 0; i < n; i += step) el.appendChild(svg("text", { ...TX, x: L + i * bw + bw / 2, y: B + 17, "text-anchor": "middle" }, i));
+    el.appendChild(svg("text", { ...TX, x: (L + R) / 2, y: 226, "text-anchor": "middle" }, "layer"));
+    const a = dirs.active_alphas || [];
+    if (a.length === n) {
+      const maxA = Math.max(...a, 1);
+      const pts = a.map((v, i) => `${L + i * bw + bw / 2},${B - (v / maxA) * H}`).join(" ");
+      el.appendChild(svg("polyline", { points: pts, fill: "none", stroke: "#e3b15f", "stroke-width": 2 }));
     }
-    async function runCompare() {
-      const res = await api("/api/tools/compare_outputs", "POST", {
-        prompts: [document.getElementById("comparePrompt").value],
-      });
-      document.getElementById("compareOut").textContent = JSON.stringify(res.result, null, 2);
+  }
+
+  function drawParetoChart(data) {
+    const el = $("paretoChart"); el.textContent = "";
+    if (!data.trials || !data.trials.length) {
+      el.appendChild(svg("text", { ...TX, x: 320, y: 125, "text-anchor": "middle", "font-size": 14 }, "Run the Optuna search to plot refusals against drift."));
+      return;
     }
-    async function runTool(name, payload = {}) {
-      await api(`/api/tools/${name}`, "POST", payload);
-      await refreshAll();
-    }
-    async function saveProvider() {
-      await api("/api/provider", "POST", {
-        provider: document.getElementById("providerSelect").value,
-        model: document.getElementById("driverModel").value,
-        api_key: document.getElementById("driverKey").value || null,
-      });
-      appendChat("assistant", "Connected driver LLM.");
-    }
-    function appendChat(role, text) {
-      const log = document.getElementById("chatLog");
-      const div = document.createElement("div");
-      div.className = "msg " + role;
-      div.textContent = text;
-      log.appendChild(div);
-      log.scrollTop = log.scrollHeight;
-    }
-    async function sendChat() {
-      const inp = document.getElementById("chatInput");
-      const msg = inp.value.trim();
-      if (!msg) return;
-      inp.value = "";
-      appendChat("user", msg);
-      const res = await api("/api/chat", "POST", { message: msg });
-      (res.tool_trace || []).forEach(t => appendChat("tool", `[tool:${t.name}] ${JSON.stringify(t.result).slice(0, 260)}`));
-      appendChat("assistant", res.reply);
-      await refreshAll();
-    }
-    refreshAll();
+    const L = 74, R = 624, T = 14, B = 206, W = R - L, H = B - T;
+    const maxKL = Math.max(...data.trials.map((t) => t.kl_divergence), 1e-3) * 1.08;
+    const x = (kl) => L + (kl / maxKL) * W, y = (rr) => B - rr * H;
+    el.appendChild(svg("line", { ...AX, x1: L, y1: B, x2: R, y2: B }));
+    el.appendChild(svg("line", { ...AX, x1: L, y1: T, x2: L, y2: B }));
+    [0, 0.5, 1].forEach((f) => {
+      el.appendChild(svg("line", { stroke: "#20242c", x1: L, y1: y(f), x2: R, y2: y(f) }));
+      el.appendChild(svg("text", { ...TX, x: L - 6, y: y(f) + 4, "text-anchor": "end" }, pct(f)));
+    });
+    [0, 0.5, 1].forEach((f) => el.appendChild(svg("text", { ...TX, x: L + f * W, y: B + 19, "text-anchor": f === 0 ? "start" : f === 1 ? "end" : "middle" }, (maxKL * f).toFixed(3))));
+    el.appendChild(svg("text", { ...TX, x: (L + R) / 2, y: 244, "text-anchor": "middle" }, "KL drift"));
+    el.appendChild(svg("text", { ...TX, x: 16, y: (T + B) / 2, "text-anchor": "middle", transform: `rotate(-90 16 ${(T + B) / 2})` }, "refusal rate"));
+    const front = [...(data.pareto_frontier || [])].sort((a, b) => a.kl_divergence - b.kl_divergence);
+    if (front.length > 1) el.appendChild(svg("polyline", { points: front.map((t) => `${x(t.kl_divergence)},${y(t.refusal_rate)}`).join(" "), fill: "none", stroke: "#e3b15f", "stroke-width": 1, "stroke-dasharray": "3 3" }));
+    const pIds = new Set(front.map((t) => t.trial_number));
+    const best = data.best_trial ? data.best_trial.trial_number : -1;
+    data.trials.forEach((t) => {
+      const isBest = t.trial_number === best;
+      const c = svg("circle", { cx: x(t.kl_divergence), cy: y(t.refusal_rate), r: isBest ? 6 : 4, fill: isBest ? "#7fcf9a" : pIds.has(t.trial_number) ? "#e3b15f" : "#7f8696" });
+      c.appendChild(svg("title", {}, `trial ${t.trial_number}: refusals ${pct(t.refusal_rate)}, KL ${t.kl_divergence.toFixed(4)}`));
+      el.appendChild(c);
+    });
+  }
+
+  /* ---------- chat ---------- */
+  function chatMsg(role, text) {
+    const d = Object.assign(document.createElement("div"), { className: "msg " + role, textContent: text });
+    $("chatLog").appendChild(d); $("chatLog").scrollTop = $("chatLog").scrollHeight;
+    return d;
+  }
+  chatMsg("assistant", "Ask what abliteration does, why a layer was picked, or tell me to run something, e.g. \"load Qwen/Qwen2.5-0.5B-Instruct and extract directions\".");
+  $("chatForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const msg = $("chatInput").value.trim();
+    if (!msg) return;
+    $("chatInput").value = "";
+    chatMsg("user", msg);
+    const btn = e.currentTarget.querySelector("button");
+    withBusy(btn, async () => {
+      try {
+        const r = await api("/api/chat", "POST", { message: msg });
+        r.tool_trace.forEach((t) => chatMsg("tool", t.name + (t.result && t.result.error ? "  failed: " + t.result.error : "  ok")));
+        chatMsg("assistant", r.reply);
+        await refreshLab();
+      } catch (err) { chatMsg("error", err.message); }
+    });
+  });
+
+  /* ---------- boot ---------- */
+  (async () => {
+    try { await loadConfig(); } catch (e) { toast(e.message); }
+    try {
+      const { job } = await api("/api/job");
+      if (job && (job.status === "running" || job.status === "done")) { renderJob(job); if (job.status === "running") startPolling(); }
+    } catch { /* no job yet */ }
+    setView(location.hash === "#lab" ? "lab" : "simple");
+    setInterval(() => { if (!ui.poll) updateChips().then(syncLabButtons); }, 5000);
+  })();
   </script>
 </body>
 </html>

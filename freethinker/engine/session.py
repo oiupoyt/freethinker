@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import torch
 import torch.nn as nn
@@ -17,7 +17,7 @@ from freethinker.engine.evaluate import (
     generate_completions,
 )
 from freethinker.engine.inspector import ModelArchitectureReport, inspect_model
-from freethinker.engine.optimizer import OptimizationResult, optimize_ablation
+from freethinker.engine.optimizer import OptimizationResult, TrialRecord, optimize_ablation
 from freethinker.engine.orthogonalize import AblationConfig, AblationHandle, LayerWeightKernel, apply_ablation
 
 
@@ -62,6 +62,8 @@ class AbliterationSession:
         self.active_handle: AblationHandle | None = None
         self.active_config: AblationConfig | None = None
         self.last_evaluation: EvaluationResult | None = None
+        # Used for gated HuggingFace repos when load_model() gets no explicit token.
+        self.hf_token: str | None = None
 
         if self.model is not None:
             self.arch_report = inspect_model(self.model, model_name_or_path)
@@ -71,6 +73,7 @@ class AbliterationSession:
         model_name_or_path: str,
         dtype: str = "auto",
         device_map: str | None = "auto",
+        token: str | None = None,
     ) -> ModelArchitectureReport:
         """Load a HuggingFace causal LM and tokenizer into the session."""
         from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -83,12 +86,16 @@ class AbliterationSession:
         elif dtype == "float32":
             torch_dtype = torch.float32
 
-        self.restore_base_weights()
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name_or_path)
-        kwargs: dict[str, Any] = {"torch_dtype": torch_dtype}
+        token = token or self.hf_token
+        # Load first so a bad ID or missing token leaves the current model untouched.
+        tokenizer = AutoTokenizer.from_pretrained(model_name_or_path, token=token)
+        kwargs: dict[str, Any] = {"torch_dtype": torch_dtype, "token": token}
         if device_map and torch.cuda.is_available():
             kwargs["device_map"] = device_map
-        self.model = AutoModelForCausalLM.from_pretrained(model_name_or_path, **kwargs)
+        model = AutoModelForCausalLM.from_pretrained(model_name_or_path, **kwargs)
+        self.restore_base_weights()
+        self.tokenizer = tokenizer
+        self.model = model
         self.model_name_or_path = model_name_or_path
         self.arch_report = inspect_model(self.model, model_name_or_path)
         self.activation_report = None
@@ -213,6 +220,7 @@ class AbliterationSession:
         reference_prompts: list[str] | None = None,
         max_new_tokens: int = 32,
         apply_best: bool = True,
+        on_trial_complete: Callable[[TrialRecord], None] | None = None,
     ) -> OptimizationResult:
         model, tokenizer = self._require_model()
         if self.activation_report is None:
@@ -228,6 +236,7 @@ class AbliterationSession:
             n_trials=n_trials,
             kl_weight=kl_weight,
             max_new_tokens=max_new_tokens,
+            on_trial_complete=on_trial_complete,
         )
         self.optimization_result = result
         if apply_best:

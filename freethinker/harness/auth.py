@@ -19,6 +19,7 @@ from typing import Any
 import httpx
 
 DEFAULT_CREDENTIALS_PATH = Path.home() / ".config" / "freethinker" / "credentials.json"
+HF_PROVIDER_KEY = "huggingface"
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,7 @@ PROVIDER_PRESETS: dict[str, ProviderPreset] = {
         kind="anthropic",
         base_url="https://api.anthropic.com",
         env_vars=("ANTHROPIC_API_KEY",),
-        default_model="claude-sonnet-4-20250514",
+        default_model="claude-opus-5-5",
         supports_oauth=True,
     ),
     "claude": ProviderPreset(
@@ -70,7 +71,7 @@ PROVIDER_PRESETS: dict[str, ProviderPreset] = {
         kind="anthropic",
         base_url="https://api.anthropic.com",
         env_vars=("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"),
-        default_model="claude-sonnet-4-20250514",
+        default_model="claude-opus-5-5",
         supports_oauth=True,
         default_auth_url="https://claude.ai/oauth/authorize",
         default_token_url="https://console.anthropic.com/v1/oauth/token",
@@ -232,6 +233,33 @@ class CredentialStore:
         del data[key]
         self._save(data)
         return True
+
+    @property
+    def settings_path(self) -> Path:
+        return self.path.parent / "settings.json"
+
+    def get_settings(self) -> dict[str, Any]:
+        """Non-secret preferences (active driver provider/model) kept next to the credentials."""
+        if not self.settings_path.exists():
+            return {}
+        try:
+            return json.loads(self.settings_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def update_settings(self, **values: Any) -> dict[str, Any]:
+        data = self.get_settings()
+        data.update(values)
+        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+        self.settings_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        return data
+
+    def hf_token(self) -> str | None:
+        """HuggingFace token from the store, then HF_TOKEN / HUGGING_FACE_HUB_TOKEN."""
+        stored = self.get(HF_PROVIDER_KEY)
+        if stored and stored.get("access_token"):
+            return stored["access_token"]
+        return os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN") or None
 
     def status_summary(self) -> dict[str, Any]:
         data = self._load()
